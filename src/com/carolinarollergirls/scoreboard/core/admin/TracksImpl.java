@@ -368,11 +368,12 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     private void push(PulledGame pg, boolean always) {
         if (pg.get(PulledGame.HANDED_OVER) != 0L) { return; }
         String gameId = pg.getId();
-        Map<String, Object> state = gameState(gameId, false);
-        if (!state.containsKey("ScoreBoard.Game(" + gameId + ").Id")) {
+        if (scoreBoard.getGame(gameId) == null) {
             synchronized (coreLock) { pg.set(PulledGame.ERROR, "The game has been deleted on this scoreboard."); }
             return;
         }
+        Map<String, Object> state = gameState(gameId, false);
+        if (!state.containsKey("ScoreBoard.Game(" + gameId + ").Id")) { return; } // just loaded, not written out yet
         // a game loaded from a file in the middle of a jam can have the current trip's points twice, so it is sent
         // between jams; the tournament server gets the live score from the track's status meanwhile
         if (!always && Boolean.TRUE.equals(state.get("ScoreBoard.Game(" + gameId + ").InJam"))) { return; }
@@ -413,34 +414,35 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         }
     }
 
+    /** The game as in its JSON file, with withTeams also the prepared teams it was made from. */
     private Map<String, Object> gameState(String gameId, boolean withTeams) {
-        String prefix = "ScoreBoard.Game(" + gameId + ")";
-        Map<String, Object> all = scoreBoard.getJsm().getState(true);
-        Set<String> prefixes = new HashSet<>();
-        prefixes.add(prefix);
+        Game g = scoreBoard.getGame(gameId);
+        if (g == null) { return new HashMap<>(); }
+        Map<String, Object> state = g.getJsonState();
         if (withTeams) {
+            Set<String> prefixes = new HashSet<>();
             for (String t : new String[] {Team.ID_1, Team.ID_2}) {
-                Object pt = all.get(prefix + ".Team(" + t + ").PreparedTeam");
-                if (pt != null && !"".equals(pt)) { prefixes.add("ScoreBoard.PreparedTeam(" + pt + ")"); }
+                Object pt = state.get("ScoreBoard.Game(" + gameId + ").Team(" + t + ").PreparedTeam");
+                if (pt != null && !"".equals(pt)) { prefixes.add("ScoreBoard.PreparedTeam(" + pt + ")."); }
             }
-        }
-        Map<String, Object> state = new HashMap<>();
-        for (Map.Entry<String, Object> e : all.entrySet()) {
-            String key = e.getKey();
-            boolean keep = key.startsWith("ScoreBoard.Version");
-            for (String p : prefixes) {
-                if (key.startsWith(p + ".")) { keep = true; }
+            if (!prefixes.isEmpty()) {
+                for (Map.Entry<String, Object> e : scoreBoard.getJsm().getState(true).entrySet()) {
+                    for (String p : prefixes) {
+                        if (e.getKey().startsWith(p)) { state.put(e.getKey(), e.getValue()); }
+                    }
+                }
             }
-            if (keep) { state.put(key, e.getValue()); }
         }
         return state;
     }
 
-    /** Puts the game in place of this scoreboard's version of it (loading only adds to a game). */
+    /** Loads the game in place of this scoreboard's version of it, putting the old version back if that fails. */
     private void replaceGame(String gameId, Map<String, Object> state) {
         ScoreBoardJSONSetter.updateToCurrentVersion(state);
         // put back if the new version can't be loaded, rather than keep half a game
-        Map<String, Object> before = scoreBoard.getGame(gameId) == null ? null : gameState(gameId, false);
+        Map<String, Object> before = gameState(gameId, false);
+        // no game yet, or one loaded a moment ago that its snapshot hasn't caught up with - nothing to put back
+        if (!before.containsKey("ScoreBoard.Game(" + gameId + ").Id")) { before = null; }
         try {
             loadGame(gameId, state);
         } catch (RuntimeException e) {
