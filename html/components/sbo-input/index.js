@@ -5,6 +5,7 @@ WS.Register([
   'ScoreBoard.Rulesets.Ruleset(*).Parent',
   'ScoreBoard.Rulesets.Default',
   'ScoreBoard.Tracks.ServerGame(*)',
+  'ScoreBoard.Tracks.PulledGame(*)',
   'ScoreBoard.Settings.Setting(ScoreBoard.Tracks.Track)',
 ]);
 
@@ -164,6 +165,14 @@ function opIsNotPullable(k, v) {
   // running on another track, handed over for review or already played
   return (
     (v !== '' && !_opIsMyTrack(v)) || isTrue(WS.state[prefix + 'HandedOver']) || WS.state[prefix + 'State'] === 'Finished'
+  );
+}
+
+function opHideHandOver(k) {
+  // only while the game on this scoreboard is a pulled one that hasn't been handed over yet
+  return (
+    k.PulledGame !== WS.state['ScoreBoard.CurrentGame.Game'] ||
+    Number(WS.state['ScoreBoard.Tracks.PulledGame(' + k.PulledGame + ').HandedOver'] || 0) > 0
   );
 }
 
