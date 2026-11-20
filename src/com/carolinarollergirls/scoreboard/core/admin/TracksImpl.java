@@ -225,28 +225,25 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             return "This scoreboard is not set up as tournament server (see its Tracks page).";
         }
         if (track == null || track.isEmpty() || status == null) { return "track and status needed"; }
-        synchronized (coreLock) {
-            requestBatchStart();
-            Track t = get(TRACK, track);
-            if (t == null) {
-                t = new TrackImpl(this, track);
-                add(TRACK, t, Source.OTHER);
-            }
-            connections.put(track, connection);
-            t.set(Track.CONNECTED, true);
-            t.set(Track.REMOTE_ADDR, remoteAddr == null ? "" : remoteAddr);
-            t.set(Track.LAST_SEEN, System.currentTimeMillis());
-            for (Property<?> prop : Track.props) {
-                if (prop instanceof Value && prop != Track.CONNECTED && prop != Track.REMOTE_ADDR &&
-                    prop != Track.LAST_SEEN) {
-                    @SuppressWarnings("unchecked")
-                    Value<Object> v = (Value<Object>) prop;
-                    Object value = status.get(prop.getJsonName());
-                    t.set(v, value == null ? v.getDefaultValue() : t.valueFromString(v, String.valueOf(value)));
+        runInBatch(new Runnable() {
+            @Override
+            public void run() {
+                Track t = getOrCreate(TRACK, track);
+                connections.put(track, connection);
+                t.set(Track.CONNECTED, true);
+                t.set(Track.REMOTE_ADDR, remoteAddr == null ? "" : remoteAddr);
+                t.set(Track.LAST_SEEN, System.currentTimeMillis());
+                for (Property<?> prop : Track.props) {
+                    if (prop instanceof Value && prop != Track.CONNECTED && prop != Track.REMOTE_ADDR &&
+                        prop != Track.LAST_SEEN) {
+                        @SuppressWarnings("unchecked")
+                        Value<Object> v = (Value<Object>) prop;
+                        Object value = status.get(prop.getJsonName());
+                        t.set(v, value == null ? v.getDefaultValue() : t.valueFromString(v, String.valueOf(value)));
+                    }
                 }
             }
-            requestBatchEnd();
-        }
+        });
         return null;
     }
 
@@ -265,33 +262,30 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             Map<String, Object> r = remote.call(server, "games", new HashMap<String, String>(), null);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> games = (List<Map<String, Object>>) r.get("games");
-            synchronized (coreLock) {
-                requestBatchStart();
-                Set<String> seen = new HashSet<>();
-                for (Map<String, Object> g : games) {
-                    String id = String.valueOf(g.get("Id"));
-                    seen.add(id);
-                    ServerGame sg = get(SERVER_GAME, id);
-                    if (sg == null) {
-                        sg = new ServerGameImpl(this, id);
-                        add(SERVER_GAME, sg, Source.OTHER);
+            runInBatch(new Runnable() {
+                @Override
+                public void run() {
+                    Set<String> seen = new HashSet<>();
+                    for (Map<String, Object> g : games) {
+                        String id = String.valueOf(g.get("Id"));
+                        seen.add(id);
+                        ServerGame sg = getOrCreate(SERVER_GAME, id);
+                        sg.set(ServerGame.NAME, str(g.get("Name")));
+                        sg.set(ServerGame.GAME_NO, str(g.get("GameNo")));
+                        sg.set(ServerGame.DATE, str(g.get("Date")));
+                        sg.set(ServerGame.START_TIME, str(g.get("StartTime")));
+                        sg.set(ServerGame.TRACK, str(g.get("Track")));
+                        sg.set(ServerGame.STATE, str(g.get("State")));
+                        sg.set(ServerGame.RUNS_ON, str(g.get("RunsOn")));
+                        sg.set(ServerGame.HANDED_OVER, Boolean.TRUE.equals(g.get("HandedOver")));
                     }
-                    sg.set(ServerGame.NAME, str(g.get("Name")));
-                    sg.set(ServerGame.GAME_NO, str(g.get("GameNo")));
-                    sg.set(ServerGame.DATE, str(g.get("Date")));
-                    sg.set(ServerGame.START_TIME, str(g.get("StartTime")));
-                    sg.set(ServerGame.TRACK, str(g.get("Track")));
-                    sg.set(ServerGame.STATE, str(g.get("State")));
-                    sg.set(ServerGame.RUNS_ON, str(g.get("RunsOn")));
-                    sg.set(ServerGame.HANDED_OVER, Boolean.TRUE.equals(g.get("HandedOver")));
+                    for (ServerGame sg : getAll(SERVER_GAME)) {
+                        if (!seen.contains(sg.getId())) { remove(SERVER_GAME, sg, Source.OTHER); }
+                    }
+                    set(SERVER_ERROR, "", Source.OTHER);
+                    set(SERVER_CONTACT, System.currentTimeMillis(), Source.OTHER);
                 }
-                for (ServerGame sg : getAll(SERVER_GAME)) {
-                    if (!seen.contains(sg.getId())) { remove(SERVER_GAME, sg, Source.OTHER); }
-                }
-                set(SERVER_ERROR, "", Source.OTHER);
-                set(SERVER_CONTACT, System.currentTimeMillis(), Source.OTHER);
-                requestBatchEnd();
-            }
+            });
         } catch (Exception e) {
             synchronized (coreLock) { set(SERVER_ERROR, message(e), Source.OTHER); }
         }
@@ -331,21 +325,20 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             @SuppressWarnings("unchecked")
             Map<String, Object> state = (Map<String, Object>) r.get("state");
             replaceGame(gameId, state);
-            synchronized (coreLock) {
-                requestBatchStart();
-                if (pg == null) {
-                    pg = new PulledGameImpl(this, gameId);
-                    add(PULLED_GAME, pg, Source.OTHER);
+            final String pulledFrom = server;
+            runInBatch(new Runnable() {
+                @Override
+                public void run() {
+                    PulledGame p = getOrCreate(PULLED_GAME, gameId);
+                    p.set(PulledGame.SERVER, pulledFrom);
+                    p.set(PulledGame.TRACK, track);
+                    p.set(PulledGame.PULLED, System.currentTimeMillis());
+                    p.set(PulledGame.HANDED_OVER, 0L);
+                    p.set(PulledGame.ERROR, "");
+                    p.set(PulledGame.NAME, scoreBoard.getGame(gameId).get(Game.NAME));
+                    set(SERVER_ERROR, "", Source.OTHER);
                 }
-                pg.set(PulledGame.SERVER, server);
-                pg.set(PulledGame.TRACK, track);
-                pg.set(PulledGame.PULLED, System.currentTimeMillis());
-                pg.set(PulledGame.HANDED_OVER, 0L);
-                pg.set(PulledGame.ERROR, "");
-                pg.set(PulledGame.NAME, scoreBoard.getGame(gameId).get(Game.NAME));
-                set(SERVER_ERROR, "", Source.OTHER);
-                requestBatchEnd();
-            }
+            });
             pushed.remove(gameId);
             putOnScoreBoard(gameId);
         } catch (Exception e) {
@@ -395,13 +388,14 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 body.put("state", state);
                 remote.call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK)), body);
                 pushed.put(gameId, withoutClocks);
-                synchronized (coreLock) {
-                    requestBatchStart();
-                    pg.set(PulledGame.PUSHED, System.currentTimeMillis());
-                    pg.set(PulledGame.ERROR, "");
-                    pg.set(PulledGame.NAME, scoreBoard.getGame(gameId).get(Game.NAME));
-                    requestBatchEnd();
-                }
+                runInBatch(new Runnable() {
+                    @Override
+                    public void run() {
+                        pg.set(PulledGame.PUSHED, System.currentTimeMillis());
+                        pg.set(PulledGame.ERROR, "");
+                        pg.set(PulledGame.NAME, scoreBoard.getGame(gameId).get(Game.NAME));
+                    }
+                });
             } catch (Exception e) {
                 synchronized (coreLock) { pg.set(PulledGame.ERROR, message(e)); }
                 return;
@@ -520,16 +514,16 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 if (tg != null && !track.equals(tg.get(TrackGame.TRACK))) {
                     throw new TracksException(409, "This game runs on track " + tg.get(TrackGame.TRACK) + ".");
                 }
-                requestBatchStart();
-                if (tg == null) {
-                    tg = new TrackGameImpl(this, gameId);
-                    add(TRACK_GAME, tg, Source.OTHER);
-                }
-                tg.set(TrackGame.TRACK, track);
-                tg.set(TrackGame.NAME, g.get(Game.NAME));
-                tg.set(TrackGame.PULLED, System.currentTimeMillis());
-                tg.set(TrackGame.HANDED_OVER, 0L);
-                requestBatchEnd();
+                runInBatch(new Runnable() {
+                    @Override
+                    public void run() {
+                        TrackGame t = getOrCreate(TRACK_GAME, gameId);
+                        t.set(TrackGame.TRACK, track);
+                        t.set(TrackGame.NAME, g.get(Game.NAME));
+                        t.set(TrackGame.PULLED, System.currentTimeMillis());
+                        t.set(TrackGame.HANDED_OVER, 0L);
+                    }
+                });
             }
             result.put("state", gameState(gameId, true));
             return result;
