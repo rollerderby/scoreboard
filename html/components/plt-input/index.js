@@ -144,7 +144,7 @@ function _pltUpdateCurrentPeriodStyle() {
   }
 
   $('#current-period-style').remove();
-  $('<style> .Penalty[period="' + periodNumber + '"] { font-weight: bold; color: #000; }</style>')
+  $('<style> .Penalty[period="' + periodNumber + '"] { font-weight: bold; color: var(--sheet-fg); }</style>')
     .attr('id', 'current-period-style')
     .appendTo('head');
 
