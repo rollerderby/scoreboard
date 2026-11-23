@@ -161,6 +161,10 @@ var _crgKeyControls = {
 
     var controls = $(_crgKeyControls.keySelector);
     var active = controls.filter(':not(.Editing):not(.KeyInactive)');
+    // buttons hidden by simple mode don't react to their keys
+    active = active.filter(function () {
+      return !$(this).closest('.SimpleMode .NotSimple').length;
+    });
     var editing = controls.filter('.Editing');
 
     // Perform the corresponding button's action

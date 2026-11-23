@@ -9,7 +9,7 @@
     <script type="text/javascript" src="/json/core.js"></script>
   </head>
 
-  <body>
+  <body sbClass="SimpleMode: /ScoreBoard.Settings.Setting(ScoreBoard.SimpleMode)">
     <div id="tabsDiv" sbContext="ScoreBoard.Game([game])">
       <div id="helpLink">
         <a href="https://github.com/rollerderby/scoreboard/wiki/Scoreboard-Operation" target="_blank">Operator help</a>
@@ -21,8 +21,8 @@
       <ul id="tabBar">
         <li><a href="#ControlsTab">Controls</a></li>
         <li><a href="#TeamsTab">Teams</a></li>
-        <li><a href="#RulesetsTab">Rules</a></li>
-        <li><a href="#IgrfTab">IGRF</a></li>
+        <li class="NotSimple"><a href="#RulesetsTab">Rules</a></li>
+        <li class="NotSimple"><a href="#IgrfTab">IGRF</a></li>
         <li><a href="#SettingsTab">Settings</a></li>
         <li id="capsLockWarning" class="sbHide">Caps Lock Is On</li>
         <button id="logoutButton" sbCall="Logout">Change Operator</button>

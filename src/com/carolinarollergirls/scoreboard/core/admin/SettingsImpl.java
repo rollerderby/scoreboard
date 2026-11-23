@@ -35,6 +35,11 @@ public final class SettingsImpl extends ScoreBoardEventProviderImpl<Settings> im
                 set(ScoreBoard.SETTING_USE_LT, "true");
             } else if (ScoreBoard.SETTING_USE_LT.equals(item.getId()) && "false".equals(item.getValue())) {
                 set(ScoreBoard.SETTING_USE_PBT, "false");
+            } else if (ScoreBoard.SETTING_USE_LT.equals(item.getId()) && "true".equals(item.getValue())) {
+                set(ScoreBoard.SETTING_SIMPLE_MODE, "false");
+            } else if (ScoreBoard.SETTING_SIMPLE_MODE.equals(item.getId()) && "true".equals(item.getValue())) {
+                // simple mode has no lineup tracking or penalty timing - their pages show that they are disabled
+                set(ScoreBoard.SETTING_USE_LT, "false");
             }
         }
     }
@@ -59,6 +64,7 @@ public final class SettingsImpl extends ScoreBoardEventProviderImpl<Settings> im
         set(ScoreBoard.SETTING_USE_LT, "false");
         set(ScoreBoard.SETTING_USE_PBT, "false");
         set(ScoreBoard.SETTING_HIDE_LINEUPS, "false");
+        set(ScoreBoard.SETTING_SIMPLE_MODE, "false");
         set(ScoreBoard.SETTING_STATSBOOK_INPUT, "");
         set(ScoreBoard.SETTING_AUTO_START, "");
         set(ScoreBoard.SETTING_AUTO_START_5, "");

@@ -37,7 +37,7 @@
         >
           Trip Pts -1
         </button>
-        <button class="sbKeyControl" sbAttr="id:-: 'Team[Team]RemoveTrip'" sbProp="disabled: NoInitial" sbSet="RemoveTrip">Remove Trip</button>
+        <button class="sbKeyControl NotSimple" sbAttr="id:-: 'Team[Team]RemoveTrip'" sbProp="disabled: NoInitial" sbSet="RemoveTrip">Remove Trip</button>
       </div>
       <div class="sbStack">
         <span>Jam Pts: <span class="sbImportant" sbDisplay="JamScore"></span></span>
@@ -46,10 +46,10 @@
       <span class="sbVeryVeryImportant" sbDisplay="Score"></span>
       <div class="sbStack">
         <button class="sbKeyControl sbImportant" sbAttr="id:-: 'Team[Team]ScoreUp'" sbSet="TripScore: +1: change">Trip Pts +1</button>
-        <button class="sbKeyControl" sbAttr="id:-: 'Team[Team]AddTrip'" sbSet="AddTrip">Add Trip</button>
+        <button class="sbKeyControl NotSimple" sbAttr="id:-: 'Team[Team]AddTrip'" sbSet="AddTrip">Add Trip</button>
       </div>
     </div>
-    <div class="ScoreRow">
+    <div class="ScoreRow NotSimple">
       <span>Set Trip Pts</span>
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]TripScore0'" sbSet="TripScore: 0">0</button>
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]TripScore1'" sbSet="TripScore: 1">1</button>
@@ -70,7 +70,7 @@
       </button>
       <span class="sbVeryImportant ToNumber" sbDisplay="Timeouts" sbCall="opOpenTimeoutDialog"></span>
     </span>
-    <span class="OR">
+    <span class="OR NotSimple">
       <span class="sbStack ToButton">
         <button
           class="sbKeyControl"
@@ -101,19 +101,19 @@
     </div>
   </div>
   <div class="sbGroup">
-    <span>
+    <span class="NotSimple">
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]StarPass'" sbToggle="StarPass">Star Pass</button>
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]NoPivot'" sbToggle="NoPivot">No Pivot</button>
     </span>
     <span>
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]Lost'" sbToggle="Lost">Lost</button>
       <button class="sbKeyControl" sbAttr="id:-:'Team[Team]Lead'" sbToggle="Lead">Lead</button>
-      <button class="sbKeyControl" sbAttr="id:-:'Team[Team]Call'" sbToggle="Calloff">Call</button>
-      <button class="sbKeyControl" sbAttr="id:-:'Team[Team]Inj'" sbToggle="Injury">Inj</button>
-      <button class="sbKeyControl" sbAttr="id:-:'Team[Team]NI'" sbToggle="NoInitial">NI</button>
+      <button class="sbKeyControl NotSimple" sbAttr="id:-:'Team[Team]Call'" sbToggle="Calloff">Call</button>
+      <button class="sbKeyControl NotSimple" sbAttr="id:-:'Team[Team]Inj'" sbToggle="Injury">Inj</button>
+      <button class="sbKeyControl NotSimple" sbAttr="id:-:'Team[Team]NI'" sbToggle="NoInitial">NI</button>
     </span>
   </div>
-  <div class="sbGroup" sbPrefix="p:[*].Position(Jammer)">
+  <div class="sbGroup NotSimple" sbPrefix="p:[*].Position(Jammer)">
     <span
       >Jammer:
       <span sbButtonGroup>
@@ -137,7 +137,7 @@
       </button>
     </span>
   </div>
-  <div class="sbGroup" sbPrefix="p:[*].Position(Pivot)">
+  <div class="sbGroup NotSimple" sbPrefix="p:[*].Position(Pivot)">
     <span
       >Piv/4th Bl:
       <span sbButtonGroup>

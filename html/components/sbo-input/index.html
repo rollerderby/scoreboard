@@ -1,14 +1,14 @@
 <div id="Operator" sbClass="Faded: Label(Replace): === 'No Action'">
   <div class="sbSegment MetaControl sbNoDistract">
     <div class="sbGroup LastGroup">
-      <button sbCall="opToggleKeyEdit">Edit Key Control</button>
-      <button sbCall="opOpenAutomationSettings" sbClass="sbClickMe: ^Settings.Setting(*): opAutomationSettingMismatch">Automation</button>
+      <button class="NotSimple" sbCall="opToggleKeyEdit">Edit Key Control</button>
+      <button class="NotSimple" sbCall="opOpenAutomationSettings" sbClass="sbClickMe: ^Settings.Setting(*): opAutomationSettingMismatch">Automation</button>
       <button sbClass="sbHide: Rule(Jam.SuddenScoring), CurrentPeriodNumber: opSuddenScoringDisabled" sbToggle="InSuddenScoring">
         Sudden Scoring
       </button>
-      <button sbCall="opToggleOperatorSetting" id="ReplaceButton_Setting">Enable Replace on Undo</button>
-      <button sbCall="opToggleOperatorSetting" id="ScoreAdjustments_Setting">Use Score Adjustments</button>
-      <button sbCall="opToggleOperatorSetting" id="TabBar_Setting">Show Tab Bar</button>
+      <button class="NotSimple" sbCall="opToggleOperatorSetting" id="ReplaceButton_Setting">Enable Replace on Undo</button>
+      <button class="NotSimple" sbCall="opToggleOperatorSetting" id="ScoreAdjustments_Setting">Use Score Adjustments</button>
+      <button class="NotSimple" sbCall="opToggleOperatorSetting" id="TabBar_Setting">Show Tab Bar</button>
       <button sbCall="opToggleSwapTeams" id="Swap_Setting">Swap Teams</button>
       <button sbClass="sbClickMe: OfficialScore" sbCall="opOpenNewGameDialog">Start New Game</button>
       <button
@@ -48,7 +48,7 @@
     </div>
     <div class="sbGroup sbSubHeader">
       <span>
-        <button id="FiveSeconds" class="sbKeyControl sbNoDistract" sbClass="sbHide: InJam" sbToggle="FiveSeconds">5 Seconds</button>
+        <button id="FiveSeconds" class="sbKeyControl sbNoDistract NotSimple" sbClass="sbHide: InJam" sbToggle="FiveSeconds">5 Seconds</button>
         <button
           id="StartJam"
           class="sbKeyControl"
@@ -59,7 +59,7 @@
         </button>
         <button
           id="ContinuationUpcoming"
-          class="sbKeyControl sbNoDistract"
+          class="sbKeyControl sbNoDistract NotSimple"
           sbClass="sbHide: Rule(Jam.InjuryContinuation), Team(1).Injury: opPossiblInjCont"
           sbToggle="InjuryContinuationUpcoming"
         >
@@ -101,7 +101,7 @@
       </div>
     </div>
   </div>
-  <div class="sbSegmentGroup Adjustments PerTeam sbHide" id="ScoreAdjustments">
+  <div class="sbSegmentGroup Adjustments PerTeam sbHide NotSimple" id="ScoreAdjustments">
     <div sbForeach="Team: 1,2: only" class="sbSegment">
       <div class="sbGroup">
         <span
@@ -149,7 +149,7 @@
       </div>
     </div>
   </div>
-  <div class="sbSegmentGroup SkSheets">
+  <div class="sbSegmentGroup SkSheets NotSimple">
     <div sbForeach="Team: 1,2: only" sbInclude="/components/sk-sheet/"></div>
   </div>
 </div>

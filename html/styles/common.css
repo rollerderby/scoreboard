@@ -182,6 +182,8 @@ div.sbSheets { height: calc(100% - 10px); align-items: flex-start; flex-wrap: wr
 
 .sbInvisible { visibility: hidden; }
 .sbHide.sbHide.sbHide.sbHide { display: none; } 
+/* simple mode: only what a small event without NSOs needs - score, lead, timeouts and clocks */
+.SimpleMode .NotSimple.NotSimple.NotSimple.NotSimple { display: none; }
 .sbTemplates { display: none; }
 
 .sbHasTooltip { position: relative; }

@@ -63,5 +63,6 @@ public interface ScoreBoard extends ScoreBoardEventProvider {
     public static final String SETTING_USE_LT = "ScoreBoard.Penalties.UseLT";
     public static final String SETTING_USE_PBT = "ScoreBoard.Penalties.UsePBT";
     public static final String SETTING_HIDE_LINEUPS = "ScoreBoard.HideLineups";
+    public static final String SETTING_SIMPLE_MODE = "ScoreBoard.SimpleMode";
     public static final String SETTING_STATSBOOK_INPUT = "ScoreBoard.Stats.InputFile";
 }
