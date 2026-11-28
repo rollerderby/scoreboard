@@ -23,10 +23,6 @@ import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.io.IOUtils;
-import org.eclipse.jetty.websocket.api.Session;
-import org.eclipse.jetty.websocket.api.WebSocketAdapter;
-import org.eclipse.jetty.websocket.client.ClientUpgradeRequest;
-import org.eclipse.jetty.websocket.client.WebSocketClient;
 
 import com.fasterxml.jackson.jr.ob.JSON;
 
@@ -98,6 +94,12 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 } catch (Throwable t) { Logger.printStackTrace("tracks status", t); }
             }
         }, 2, 1, TimeUnit.SECONDS);
+        Runtime.getRuntime().addShutdownHook(new Thread("tracks gone") {
+            @Override
+            public void run() {
+                sendGone();
+            }
+        });
     }
 
     // network requests must not hold up the scoreboard: run them on the tracks thread (directly in unit tests)
@@ -128,10 +130,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         long gone = System.currentTimeMillis() - 30000;
         synchronized (coreLock) {
             for (Track t : getAll(TRACK)) {
-                if (t.get(Track.CONNECTED) && t.get(Track.LAST_SEEN) < gone) {
-                    connections.remove(t.getId());
-                    t.set(Track.CONNECTED, false);
-                }
+                if (t.get(Track.CONNECTED) && t.get(Track.LAST_SEEN) < gone) { t.set(Track.CONNECTED, false); }
             }
         }
         String server = setting(SETTING_SERVER);
@@ -140,29 +139,56 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     }
 
     /**
-     * On a track: keep a WebSocket open to the tournament server and send what's happening on this track, whenever it
-     * changes and at least every 10 seconds.
+     * On a track: send the tournament server what's happening on this track, whenever it changes and at least every
+     * 10 seconds.
      */
     public void sendStatus() {
         String server = setting(SETTING_SERVER);
         String track = setting(SETTING_TRACK);
         boolean connected = false;
-        if (server.isEmpty() || track.isEmpty()) {
-            remote.disconnect();
-        } else {
-            Map<String, Object> status = status();
-            long now = System.currentTimeMillis();
-            try {
-                if (!remote.isConnected(server)) { lastStatus = null; }
-                if (!status.equals(lastStatus) || now - lastStatusSent > 10000) {
-                    remote.sendStatus(server, track, status);
-                    lastStatus = status;
-                    lastStatusSent = now;
-                }
-                connected = true;
-            } catch (Exception e) { lastStatus = null; }
+        synchronized (statusLock) {
+            if (statusServer != null && (!statusServer.equals(server) || !statusTrack.equals(track))) { sendGone(); }
+            if (!server.isEmpty() && !track.isEmpty()) {
+                Map<String, Object> status = status();
+                long now = System.currentTimeMillis();
+                try {
+                    if (!status.equals(lastStatus) || now - lastStatusSent > 10000) {
+                        remote.call(server, "status", trackParam(track), status);
+                        lastStatus = status;
+                        lastStatusSent = now;
+                        statusServer = server;
+                        statusTrack = track;
+                    }
+                    connected = true;
+                } catch (Exception e) { lastStatus = null; }
+            }
         }
         synchronized (coreLock) { set(SERVER_CONNECTED, connected, Source.OTHER); }
+    }
+
+    /**
+     * On a track that stops reporting (other server or track, or shutting down): tell the tournament server, so it
+     * doesn't show the track as connected until it times out.
+     */
+    public void sendGone() {
+        synchronized (statusLock) {
+            if (statusServer == null) { return; }
+            String server = statusServer;
+            String track = statusTrack;
+            statusServer = null;
+            statusTrack = null;
+            lastStatus = null;
+            try {
+                remote.call(server, "gone", trackParam(track), new HashMap<String, Object>());
+            } catch (Exception e) { /* it times out on the tournament server then */
+            }
+        }
+    }
+
+    private Map<String, String> trackParam(String track) {
+        Map<String, String> p = new HashMap<>();
+        p.put("track", track);
+        return p;
     }
 
     private Map<String, Object> status() {
@@ -219,17 +245,11 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         return s;
     }
 
-    @Override
-    public String trackStatus(String track, Map<String, Object> status, Object connection, String remoteAddr) {
-        if (!Boolean.parseBoolean(setting(SETTING_TOURNAMENT_SERVER))) {
-            return "This scoreboard is not set up as tournament server (see its Tracks page).";
-        }
-        if (track == null || track.isEmpty() || status == null) { return "track and status needed"; }
+    private void trackStatus(String track, Map<String, Object> status, String remoteAddr) {
         runInBatch(new Runnable() {
             @Override
             public void run() {
                 Track t = getOrCreate(TRACK, track);
-                connections.put(track, connection);
                 t.set(Track.CONNECTED, true);
                 t.set(Track.REMOTE_ADDR, remoteAddr == null ? "" : remoteAddr);
                 t.set(Track.LAST_SEEN, System.currentTimeMillis());
@@ -244,16 +264,15 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 }
             }
         });
-        return null;
     }
 
-    @Override
-    public void trackDisconnected(String track, Object connection) {
+    private void trackGone(String track, String remoteAddr) {
         synchronized (coreLock) {
-            if (connections.get(track) != connection) { return; } // another connection took over
-            connections.remove(track);
             Track t = get(TRACK, track);
-            if (t != null) { t.set(Track.CONNECTED, false); }
+            // only from where the track reported from, so another scoreboard set to the same track can't end it
+            if (t != null && String.valueOf(remoteAddr).equals(t.get(Track.REMOTE_ADDR))) {
+                t.set(Track.CONNECTED, false);
+            }
         }
     }
 
@@ -473,7 +492,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     }
 
     @Override
-    public Map<String, Object> handle(String action, Map<String, String> params, Map<String, Object> body) {
+    public Map<String, Object> handle(String action, Map<String, String> params, Map<String, Object> body,
+                                      String remoteAddr) {
         if (!Boolean.parseBoolean(setting(SETTING_TOURNAMENT_SERVER))) {
             throw new TracksException(403, "This scoreboard is not set up as tournament server (see its Tracks page).");
         }
@@ -500,8 +520,18 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             return result;
         }
 
-        String gameId = params.get("game");
         String track = params.get("track");
+        if ("status".equals(action) || "gone".equals(action)) {
+            if (track == null || track.isEmpty() || body == null) { throw new TracksException(400, "track needed"); }
+            if ("status".equals(action)) {
+                trackStatus(track, body, remoteAddr);
+            } else {
+                trackGone(track, remoteAddr);
+            }
+            return result;
+        }
+
+        String gameId = params.get("game");
         if (gameId == null || track == null || track.isEmpty()) {
             throw new TracksException(400, "game and track needed");
         }
@@ -680,13 +710,6 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     public static interface Remote {
         public Map<String, Object> call(String server, String action, Map<String, String> params,
                                         Map<String, Object> body) throws IOException;
-
-        /** Send the track's status over the WebSocket, opening it first when needed. */
-        public void sendStatus(String server, String track, Map<String, Object> status) throws IOException;
-
-        public boolean isConnected(String server);
-
-        public void disconnect();
     }
 
     /** Over HTTP, keeping the session cookie, so the tournament server sees the track as one device. */
@@ -739,52 +762,6 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             return result;
         }
 
-        @Override
-        public synchronized void sendStatus(String server, String track, Map<String, Object> status)
-            throws IOException {
-            if (!isConnected(server)) { connect(server, track); }
-            Map<String, Object> message = new HashMap<>();
-            message.put("action", "TrackStatus");
-            message.put("track", track);
-            message.put("status", status);
-            try {
-                session.getRemote().sendString(JSON.std.asString(message));
-            } catch (IOException e) {
-                disconnect();
-                throw e;
-            }
-        }
-
-        @Override
-        public synchronized boolean isConnected(String server) {
-            return session != null && session.isOpen() && server.equals(sessionServer);
-        }
-
-        @Override
-        public synchronized void disconnect() {
-            if (session != null) { session.close(); }
-            session = null;
-            sessionServer = null;
-        }
-
-        private void connect(String server, String track) throws IOException {
-            disconnect();
-            try {
-                if (wsClient == null) {
-                    wsClient = new WebSocketClient();
-                    // the same session cookie as the requests, so the tournament server sees one device per track
-                    wsClient.setCookieStore(cookies.getCookieStore());
-                    wsClient.start();
-                }
-                URI uri = new URI(baseUrl(server).replaceFirst("^http", "ws") +
-                                  "/WS/?source=" + URLEncoder.encode("Track " + track, "UTF-8") +
-                                  "&platform=" + URLEncoder.encode(USER_AGENT, "UTF-8"));
-                session =
-                    wsClient.connect(new WebSocketAdapter(), uri, new ClientUpgradeRequest()).get(5, TimeUnit.SECONDS);
-                sessionServer = server;
-            } catch (Exception e) { throw new IOException("No WebSocket to " + server + ": " + e.getMessage()); }
-        }
-
         private static String baseUrl(String server) {
             String base = server.trim().replaceAll("/+$", "");
             return base.contains("://") ? base : "http://" + base;
@@ -793,9 +770,6 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         private static final String USER_AGENT = "CRG ScoreBoard track";
 
         private CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
-        private WebSocketClient wsClient;
-        private Session session;
-        private String sessionServer;
     }
 
     public void setRemote(Remote r) { remote = r; } // for unit tests
@@ -804,8 +778,10 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     private ScheduledExecutorService executor;
     // what the tournament server has of each game, without the clocks
     private Map<String, Map<String, Object>> pushed = new HashMap<>();
+    // on a track: the last status sent, and where to
+    private final Object statusLock = new Object();
     private Map<String, Object> lastStatus;
     private long lastStatusSent;
-    // on the tournament server: the WebSocket each track reports over
-    private Map<String, Object> connections = new HashMap<>();
+    private String statusServer;
+    private String statusTrack;
 }

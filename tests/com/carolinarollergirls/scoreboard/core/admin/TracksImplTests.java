@@ -70,26 +70,12 @@ public class TracksImplTests {
             Map<String, Object> b = body == null ? null : JSON.std.mapFrom(JSON.std.asString(body));
             if ("push".equals(action)) { lastPush = b; }
             try {
-                return JSON.std.mapFrom(JSON.std.asString(server.getTracks().handle(action, params, b)));
+                Map<String, Object> answer =
+                    JSON.std.mapFrom(JSON.std.asString(server.getTracks().handle(action, params, b, "192.168.1.12")));
+                if ("status".equals(action)) { statusMessages++; }
+                return answer;
             } catch (TracksException e) { throw new IOException(e.getMessage()); }
         }
-
-        @Override
-        public void sendStatus(String address, String track, Map<String, Object> status) throws IOException {
-            if (!serverReachable) { throw new IOException("Connection refused"); }
-            String error = server.getTracks().trackStatus(track, JSON.std.mapFrom(JSON.std.asString(status)), this,
-                                                          "192.168.1.12");
-            if (error != null) { throw new IOException(error); }
-            statusMessages++;
-        }
-
-        @Override
-        public boolean isConnected(String address) {
-            return serverReachable;
-        }
-
-        @Override
-        public void disconnect() {}
     };
     private int statusMessages = 0;
     private Map<String, Object> lastPush;
@@ -150,7 +136,7 @@ public class TracksImplTests {
     public void testOnlyWhenSetUp() {
         server.getSettings().set(Tracks.SETTING_TOURNAMENT_SERVER, "false");
         try {
-            server.getTracks().handle("games", new HashMap<String, String>(), null);
+            server.getTracks().handle("games", new HashMap<String, String>(), null, "192.168.1.12");
             fail();
         } catch (TracksException e) { assertEquals(403, e.getStatus()); }
         track2.getTracks().tick();
@@ -341,7 +327,7 @@ public class TracksImplTests {
         Map<String, Object> body = new HashMap<>();
         body.put("state", state);
         try {
-            server.getTracks().handle("push", params, body);
+            server.getTracks().handle("push", params, body, "192.168.1.12");
             fail();
         } catch (TracksException e) { assertEquals(400, e.getStatus()); }
         assertEquals("true", server.getSettings().get(Tracks.SETTING_TOURNAMENT_SERVER));
@@ -411,16 +397,37 @@ public class TracksImplTests {
         ((TracksImpl) track2.getTracks()).sendStatus();
         assertTrue(t.get(Track.CONNECTED));
 
-        // the track's WebSocket closes
+        // the track stops reporting - only counts from the address it reported from
         t.execute(Track.REMOVE);
         assertNotNull(server.getTracks().get(Tracks.TRACK, "2")); // not while it's connected
-        server.getTracks().trackDisconnected("2", new Object());  // some other connection
+        Map<String, String> track2Param = new HashMap<>();
+        track2Param.put("track", "2");
+        server.getTracks().handle("gone", track2Param, new HashMap<String, Object>(), "192.168.1.99");
         assertTrue(t.get(Track.CONNECTED));
-        server.getTracks().trackDisconnected("2", remote);
+        track2.getSettings().set(Tracks.SETTING_TRACK, "");
+        ((TracksImpl) track2.getTracks()).sendStatus();
         assertFalse(t.get(Track.CONNECTED));
+        assertFalse(track2.getTracks().get(Tracks.SERVER_CONNECTED));
         assertEquals(4, (int) t.get(Track.SCORE_1));
         t.execute(Track.REMOVE);
         assertNull(server.getTracks().get(Tracks.TRACK, "2"));
+
+        // reporting again under another track name: the old one is gone
+        track2.getSettings().set(Tracks.SETTING_TRACK, "2");
+        ((TracksImpl) track2.getTracks()).sendStatus();
+        t = server.getTracks().get(Tracks.TRACK, "2");
+        assertTrue(t.get(Track.CONNECTED));
+        track2.getSettings().set(Tracks.SETTING_TRACK, "Two");
+        ((TracksImpl) track2.getTracks()).sendStatus();
+        assertFalse(t.get(Track.CONNECTED));
+        assertTrue(server.getTracks().get(Tracks.TRACK, "Two").get(Track.CONNECTED));
+        track2.getSettings().set(Tracks.SETTING_TRACK, "");
+        ((TracksImpl) track2.getTracks()).sendStatus();
+        t.execute(Track.REMOVE);
+        server.getTracks().get(Tracks.TRACK, "Two").execute(Track.REMOVE);
+        assertNull(server.getTracks().get(Tracks.TRACK, "2"));
+        assertNull(server.getTracks().get(Tracks.TRACK, "Two"));
+        track2.getSettings().set(Tracks.SETTING_TRACK, "2");
 
         serverReachable = false;
         ((TracksImpl) track2.getTracks()).sendStatus();
@@ -463,7 +470,7 @@ public class TracksImplTests {
             for (String k : keys) { shuffled.put(k, state.get(k)); }
             Map<String, Object> body = new HashMap<>();
             body.put("state", shuffled);
-            server.getTracks().handle("push", params, body);
+            server.getTracks().handle("push", params, body, "192.168.1.12");
             assertTrue(server.getGame("g1").getTeam(Team.ID_1).getSkater("s1").isPenaltyBox());
         }
     }

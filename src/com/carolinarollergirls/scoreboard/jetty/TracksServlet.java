@@ -55,7 +55,7 @@ public class TracksServlet extends HttpServlet {
         Map<String, String> params = new HashMap<>();
         for (String name : request.getParameterMap().keySet()) { params.put(name, request.getParameter(name)); }
         try {
-            Map<String, Object> result = scoreBoard.getTracks().handle(action, params, body);
+            Map<String, Object> result = scoreBoard.getTracks().handle(action, params, body, request.getRemoteAddr());
             response.setContentType("application/json");
             response.setCharacterEncoding("utf-8");
             response.setHeader("Cache-Control", "no-cache");

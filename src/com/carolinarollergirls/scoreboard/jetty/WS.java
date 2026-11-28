@@ -173,18 +173,6 @@ public class WS extends WebSocketServlet {
                         }
                     });
                     break;
-                case "TrackStatus":
-                    // a track's scoreboard, when this one is the tournament server
-                    track = String.valueOf(json.get("track"));
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> status = (Map<String, Object>) json.get("status");
-                    String error = sb.getTracks().trackStatus(track, status, this, sbClient.get(Client.REMOTE_ADDR));
-                    if (error != null) {
-                        json = new HashMap<>();
-                        json.put("error", error);
-                        send(json);
-                    }
-                    break;
                 case "StartNewGame":
                     sbClient.write();
                     @SuppressWarnings("unchecked")
@@ -313,7 +301,6 @@ public class WS extends WebSocketServlet {
         @OnWebSocketClose
         public void onClose(int closeCode, String message) {
             if (useMetrics) { connectionsActive.dec(); }
-            if (track != null) { sb.getTracks().trackDisconnected(track, this); }
             jsm.unregister(this);
             sb.getClients().removeClient(sbClient);
 
@@ -350,7 +337,6 @@ public class WS extends WebSocketServlet {
 
         protected Client sbClient;
         protected Device device;
-        protected String track; // when this is a track reporting to the tournament server
         protected PathTrie paths = new PathTrie();
         private StateTrie state = new StateTrie();
         private Session wsSession;

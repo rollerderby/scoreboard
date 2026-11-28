@@ -22,14 +22,12 @@ public interface Tracks extends ScoreBoardEventProvider {
     /** One round on a track: refresh the tournament server's game list and push the games that changed. */
     public void tick();
 
-    /** Answers a request from a track. Throws a TracksException for a request that can't be done. */
-    public Map<String, Object> handle(String action, Map<String, String> params, Map<String, Object> body);
-
-    /** On the tournament server: the live status a track sends over its WebSocket. Returns an error, or null. */
-    public String trackStatus(String track, Map<String, Object> status, Object connection, String remoteAddr);
-
-    /** On the tournament server: the track's WebSocket closed. */
-    public void trackDisconnected(String track, Object connection);
+    /**
+     * Answers a request from a track: games, pull, push, handover, and the track's live status (status, gone). Throws
+     * a TracksException for a request that can't be done.
+     */
+    public Map<String, Object> handle(String action, Map<String, String> params, Map<String, Object> body,
+                                      String remoteAddr);
 
     /** Why a change to this key isn't allowed (the game runs on another scoreboard), null if it is allowed. */
     public String readOnlyReason(String key);
