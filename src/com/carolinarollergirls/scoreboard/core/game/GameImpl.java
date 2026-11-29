@@ -125,9 +125,7 @@ public final class GameImpl extends ScoreBoardEventProviderImpl<Game> implements
         add(CLOCK, new ClockImpl(this, Clock.ID_LINEUP));
         add(CLOCK, new ClockImpl(this, Clock.ID_TIMEOUT));
         add(CLOCK, new ClockImpl(this, Clock.ID_INTERMISSION));
-        for (String position : Game.DEFAULT_CALLED_BY_POSITIONS) {
-            getOfficialPosition(position);
-        }
+        for (String position : Game.DEFAULT_CALLED_BY_POSITIONS) { getOfficialPosition(position); }
         addWriteProtection(CLOCK);
         addWriteProtectionOverride(EXPULSION, Source.NON_WS);
         addWriteProtectionOverride(IN_JAM, Source.NON_WS);
@@ -481,8 +479,8 @@ public final class GameImpl extends ScoreBoardEventProviderImpl<Game> implements
 
     @Override
     protected <T extends ValueWithId> boolean mayAdd(Child<T> prop, T item, Source source) {
-        if (prop == RULE && getRuleset() != null && source == Source.WS) {
-            getRuleset().add(Ruleset.RULE, (ValWithId) item);
+        if (prop == RULE && getRuleset() != null && !source.isInternal()) {
+            if (source == Source.WS) { getRuleset().add(Ruleset.RULE, (ValWithId) item); }
             return false;
         }
         if (prop == Period.JAM && item != getUpcomingJam() && !source.isFile()) { return false; }

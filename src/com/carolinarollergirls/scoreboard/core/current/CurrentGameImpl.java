@@ -124,6 +124,7 @@ public final class CurrentGameImpl extends MirrorScoreBoardEventProviderImpl<Gam
         ScoreBoardListener l = new IndirectScoreBoardListener<>(
             this, GAME, sourceProperty, new ChildToMirrorScoreBoardListener<>(this, targetProperty));
         providers.put(l, null);
+        addWriteProtectionOverride(targetProperty, Source.NON_FILE);
         ScoreBoardListener reverseListener = new ConditionalScoreBoardListener<>(this, GAME, new ScoreBoardListener() {
             @Override
             public void scoreBoardChange(ScoreBoardEvent<?> event) {
