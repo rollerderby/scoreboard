@@ -1,0 +1,112 @@
+/* light text on dark backgrounds, for dark venues or officials who are sensitive to bright screens */
+:root {
+    color-scheme: dark;
+
+    --outside-bg: #121212;
+    --outside-fg: #e8e8e8;
+
+    --group-bg: #1f1f1f;
+    --group-fg: #e8e8e8;
+    --group-border-top: 1px dashed #3a3a3a;
+
+    --subheader-bg: #4a3030;
+    --subheader-fg: #f2f2f2;
+
+    --header-bg: #8a2c2c;
+    --header-fg: #fff;
+
+    --nodistract-bg: #292929;
+    --nodistract-fg: #c8c8c8;
+
+    --table-row-stripe: #2a2a2a;
+
+    --element-active-bg: #2f8f3f;
+    --element-active-fg: #fff;
+    --element-clickme-bg: #e07800;
+    --element-clickme-fg: #000;
+    --element-inbox-bg: #d23333;
+    --element-inbox-fg: #fff;
+    --element-unserved-bg: #0aa5a5;
+    --element-unserved-fg: #000;
+
+    --button-border-color: #8a8a8a;
+    --button-bg: #303030;
+    --button-fg: #f0f0f0;
+    --buton-active-bg: var(--element-active-bg);
+    --buton-clickme-bg: var(--element-clickme-bg);
+    --buton-clickme-fg: var(--element-clickme-fg);
+
+    /* the sheets keep the statsbook's tints as dark versions; warnings and on-track markers stay bright */
+    --sheet-bg: #1f1f1f;
+    --sheet-fg: #e8e8e8;
+    --sheet-border: #555;
+    --sheet-header-bg: #383838;
+    --sheet-header-fg: #ddd;
+    --sheet-title-bg: #383838;
+    --sheet-title-fg: #fff;
+    --sheet-number-bg: #2b2b2b;
+    --sheet-number-darker-bg: #333;
+    --sheet-lineup-bg: #1c2a38;
+    --sheet-lineup-darker-bg: #24384e;
+    --sheet-lineup-box-bg: #2f4a68;
+    --sheet-penalty-bg: #2a1f2e;
+    --sheet-penalty-darker-bg: #33223a;
+    --sheet-score-bg: #223018;
+    --sheet-score-darker-bg: #2e4220;
+    --sheet-timeout-bg: #33284a;
+    --sheet-count-bg: #d8d800;
+    --sheet-annotation: #ff6060;
+
+    --on-track-bg: #4cc25c;
+    --on-track-pivot-bg: #3cb84c;
+    --on-track-jammer-bg: #2fa83f;
+    --warn-1-bg: #e0e000;
+    --warn-1-darker-bg: #c8c800;
+    --warn-3-bg: #ff3b3b;
+    --warn-3-darker-bg: #e82020;
+    --box-stand-bg: #d4c400;
+    --box-done-bg: #4cc25c;
+    --penalty-code-bg: #2b2b2b;
+    --penalty-code-fg: #e8e8e8;
+    --penalty-code-label-bg: #6a2a2a;
+    --penalty-code-selected-bg: #c00;
+
+    --list-row-bg: #262626;
+    --list-row-darker-bg: #2e2e2e;
+
+    --tooltip-bg: #3a3a3a;
+    --tooltip-fg: #fff;
+
+    --display-bg: #0d0d0d;
+    --display-fg: #e8e8e8;
+    --display-box-bg: linear-gradient(to bottom, #3a3a3a, #262626);
+    --display-box-fg: #f2f2f2;
+    --display-box-shadow: inset 0 0.05em 0 rgba(255, 255, 255, 0.12);
+    --display-flat-box-bg: linear-gradient(to bottom, #333, #262626);
+    --display-bright-box-bg: #3a3a3a;
+    --display-red-box-bg: linear-gradient(to bottom, #a33a3a, #6e2222);
+    --display-bright-red-box-bg: #8a2c2c;
+    --display-dark-box-bg: linear-gradient(to bottom, #1f1f1f, #141414);
+    --display-dark-box-fg: #e8e8e8;
+    --display-dot-bg: #8a2c2c;
+}
+
+/* real links only: AutoFit wraps button text in an <a> without href */
+a[href] { color: #8cb8ff; }
+a[href]:visited { color: #c0a0ff; }
+
+input, select, textarea { background: #2a2a2a; color: var(--group-fg); border: 1px solid #555; }
+
+.ui-widget-content { background: var(--group-bg); color: var(--group-fg); border-color: #444; }
+.ui-widget-header { background: var(--subheader-bg); color: var(--subheader-fg); border-color: #444; }
+.ui-dialog .ui-dialog-titlebar { background: var(--header-bg); color: var(--header-fg); }
+.ui-tabs .ui-tabs-nav li.ui-tabs-active { background: var(--group-bg); }
+.ui-tabs .ui-tabs-nav li a { color: var(--group-fg); }
+.ui-menu .ui-menu-item-wrapper.ui-state-active { background: var(--element-active-bg); color: var(--element-active-fg); }
+.ui-state-disabled, .ui-widget-content .ui-state-disabled, .ui-widget-header .ui-state-disabled { background: var(--button-bg); }
+.ui-state-highlight { background: #4a4420; color: #fff3b0; border-color: #7a6f30; }
+.ui-state-error { background: #5a1f1f; color: #ffd0d0; border-color: #a33; }
+
+.sbKeyControl.sbKeyControl.Editing.hover { background: #6a2a2a; }
+.Devices tbody.HasClients .LastSeenActive { background-color: #2f5a2f; }
+.Devices tbody.HasWritten .LastWrite { background-color: #5a5a2f; }
