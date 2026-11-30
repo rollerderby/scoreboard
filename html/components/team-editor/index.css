@@ -11,6 +11,7 @@
 #Team table.Skaters td.RosterNumber { width: 15%; } 
 #Team table.Skaters td.Name { width: 40%; } 
 #Team table.Skaters td.Pronoun { width: 15%; }
+#Team table.Skaters td.Name input.Pronunciation { display: block; margin: 2px auto 0; font-style: italic; }
 #Team table.Skaters td.Button { width: 15%; } 
 #Team table.Skaters tr.duplicateNumber>td.RosterNumber { background: var(--element-clickme-bg); }
 
