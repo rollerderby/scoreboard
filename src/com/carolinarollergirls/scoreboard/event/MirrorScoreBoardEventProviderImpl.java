@@ -47,6 +47,8 @@ public class MirrorScoreBoardEventProviderImpl<M extends ScoreBoardEventProvider
     @Override
     public ScoreBoardEventProvider create(Child<? extends ScoreBoardEventProvider> prop, String id, Source source) {
         synchronized (coreLock) {
+            // CurrentGame has no fixed source element; its keys in a file duplicate those of the game itself
+            if (sourceElement == null) { return null; }
             sourceElement.getOrCreate(propertyMap.getOrDefault(prop, prop), id, source);
             return get(prop, id);
         }
