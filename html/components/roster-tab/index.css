@@ -8,6 +8,9 @@
 #RosterTab table.Skaters col.RosterNumber { width: 15%; } 
 #RosterTab table.Skaters col.Pronouns { width: 15%; } 
 
+#RosterTab table.Skaters .Pronunciation { display: block; font-size: 85%; font-style: italic; }
+#RosterTab table.Skaters .Pronunciation:empty { display: none; }
+
 #RosterTab table.Skaters #skaterCount { font-weight: normal; font-size: 1rem; }
 
 #RosterTab table.Skaters tr[flag='ALT'] { display:none; }

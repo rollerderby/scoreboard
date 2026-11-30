@@ -65,6 +65,7 @@ public interface Skater extends ScoreBoardEventProvider {
     public static final Value<Boolean> HAS_UNSERVED = new Value<>(Boolean.class, "HasUnserved", false, props);
     public static final Value<String> FLAGS = new Value<>(String.class, "Flags", "", preparedProps);
     public static final Value<String> PRONOUNS = new Value<>(String.class, "Pronouns", "", preparedProps);
+    public static final Value<String> PRONUNCIATION = new Value<>(String.class, "Pronunciation", "", preparedProps);
     public static final Value<String> COLOR = new Value<>(String.class, "Color", "", props);
     public static final Value<String> PENALTY_DETAILS = new Value<>(String.class, "PenaltyDetails", "", props);
     public static final Value<Long> EXTRA_PENALTY_TIME = new Value<>(Long.class, "ExtraPenaltyTime", 0L, props);

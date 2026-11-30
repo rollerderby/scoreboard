@@ -175,7 +175,8 @@ public class ScoreBoardJSONSetter {
             (key.contains("Penalty(") && key.endsWith("Annotation")) ||
             (key.contains("Penalty(") && key.endsWith("CallingOfficial")) ||
             (key.contains("Penalty(") && key.endsWith("CallingPosition")) || key.endsWith("Rulesets.Default") ||
-            key.contains("OfficialsCrew(") || (key.contains("Skater(") && key.endsWith("SubPenalties"))) {
+            key.contains("OfficialsCrew(") || (key.contains("Skater(") && key.endsWith("SubPenalties")) ||
+            (key.contains("Skater(") && key.endsWith("Pronunciation"))) {
             return "v2027";
         }
 

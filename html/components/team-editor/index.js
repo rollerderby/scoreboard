@@ -174,19 +174,26 @@ function tmePasteSkaters(k, v, elem, event) {
       continue;
     }
     const name = cols[1].trim();
-    const pronouns = cols.length > 2 ? cols[cols.length - 1].trim() : '';
+    var pronouns = cols.length > 2 ? cols[cols.length - 1].trim() : '';
+    var pronunciation = '';
+    if (cols.length >= 9) {
+      // WFTDA charter: number, name, legal name, (merged), pronunciation, 3x (merged), pronouns, optionally WUID
+      pronunciation = cols[4].trim();
+      pronouns = cols[8].trim();
+    }
     // Assume same number means same skater.
     const id = knownNumbers[number];
-    _tmeAddSkater(k, number, name, pronouns, '', id);
+    _tmeAddSkater(k, number, name, pronouns, pronunciation, '', id);
   }
   return false;
 }
 
-function _tmeAddSkater(teamPrefix, number, name, pronouns, flags, id) {
+function _tmeAddSkater(teamPrefix, number, name, pronouns, pronunciation, flags, id) {
   id = id || sbNewUuid();
   WS.Set(teamPrefix + '.Skater(' + id + ').RosterNumber', number);
   WS.Set(teamPrefix + '.Skater(' + id + ').Name', name);
   WS.Set(teamPrefix + '.Skater(' + id + ').Pronouns', pronouns);
+  WS.Set(teamPrefix + '.Skater(' + id + ').Pronunciation', pronunciation);
   WS.Set(teamPrefix + '.Skater(' + id + ').Flags', flags);
 }
 
@@ -197,11 +204,13 @@ function tmeAddSkater(k, v, elem) {
     row.children().children('.RosterNumber').val(),
     row.children().children('.Name').val(),
     row.children().children('.Pronouns').val(),
+    row.children().children('.Pronunciation').val(),
     row.children().children('.Flags').val()
   );
   row.children().children('.RosterNumber').val('').trigger('focus');
   row.children().children('.Name').val('');
   row.children().children('.Pronouns').val('');
+  row.children().children('.Pronunciation').val('');
   row.children().children('.Flags').val('');
   row.children().children('.AddSkater').prop('disabled', true).addClass('ui-button-disabled ui-state-disabled');
 }

@@ -324,4 +324,21 @@ public class SkaterImplTests {
         assertEquals(Role.NOT_IN_GAME, skater.getBaseRole());
         assertEquals(Role.NOT_IN_GAME, skater.getRole());
     }
+
+    @Test
+    public void merge_keeps_pronunciation() {
+        PreparedSkater pts = new PreparedTeamSkaterImpl(null, "1234");
+        skater.set(Skater.PRONUNCIATION, "OO-no");
+        skater.mergeInto(pts);
+        assertEquals("OO-no", pts.get(Skater.PRONUNCIATION));
+
+        // an existing pronunciation on either side isn't overwritten
+        pts.set(Skater.PRONUNCIATION, "YOU-no");
+        skater = new SkaterImpl(team, UUID.randomUUID().toString());
+        skater.mergeInto(pts);
+        assertEquals("YOU-no", skater.get(Skater.PRONUNCIATION));
+        skater.set(Skater.PRONUNCIATION, "OO-no");
+        skater.mergeInto(pts);
+        assertEquals("YOU-no", pts.get(Skater.PRONUNCIATION));
+    }
 }

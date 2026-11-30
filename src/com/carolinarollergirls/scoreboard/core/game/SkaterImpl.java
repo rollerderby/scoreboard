@@ -50,6 +50,7 @@ public final class SkaterImpl extends ScoreBoardEventProviderImpl<Skater> implem
             set(NAME, source.get(NAME));
             set(ROSTER_NUMBER, source.get(ROSTER_NUMBER));
             set(PRONOUNS, source.get(PRONOUNS));
+            set(PRONUNCIATION, source.get(PRONUNCIATION));
         }
         set(FLAGS, source.get(FLAGS));
     }
@@ -61,6 +62,7 @@ public final class SkaterImpl extends ScoreBoardEventProviderImpl<Skater> implem
         setCopy(NAME, this, PREPARED_SKATER, NAME, false, team, Team.PREPARED_TEAM_CONNECTED);
         setCopy(ROSTER_NUMBER, this, PREPARED_SKATER, ROSTER_NUMBER, false, team, Team.PREPARED_TEAM_CONNECTED);
         setCopy(PRONOUNS, this, PREPARED_SKATER, PRONOUNS, false, team, Team.PREPARED_TEAM_CONNECTED);
+        setCopy(PRONUNCIATION, this, PREPARED_SKATER, PRONUNCIATION, false, team, Team.PREPARED_TEAM_CONNECTED);
         set(ROLE, Role.BENCH, Flag.SPECIAL_CASE);
         set(BASE_ROLE, Role.BENCH);
         addWriteProtectionOverride(BASE_ROLE, Source.ANY_INTERNAL);
@@ -415,9 +417,11 @@ public final class SkaterImpl extends ScoreBoardEventProviderImpl<Skater> implem
         if ("".equals(ps.get(NAME))) { ps.set(NAME, get(NAME)); }
         if ("".equals(ps.get(ROSTER_NUMBER))) { ps.set(ROSTER_NUMBER, get(ROSTER_NUMBER)); }
         if ("".equals(ps.get(PRONOUNS))) { ps.set(PRONOUNS, get(PRONOUNS)); }
+        if ("".equals(ps.get(PRONUNCIATION))) { ps.set(PRONUNCIATION, get(PRONUNCIATION)); }
         if ("".equals(get(NAME))) { set(NAME, ps.get(NAME)); }
         if ("".equals(get(ROSTER_NUMBER))) { set(ROSTER_NUMBER, ps.get(ROSTER_NUMBER)); }
         if ("".equals(get(PRONOUNS))) { set(PRONOUNS, ps.get(PRONOUNS)); }
+        if ("".equals(get(PRONUNCIATION))) { set(PRONUNCIATION, ps.get(PRONUNCIATION)); }
         set(PREPARED_SKATER, ps);
     }
 
