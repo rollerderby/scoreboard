@@ -263,7 +263,6 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             reverseCopyListeners.put(targetProperty, new CopyValueScoreBoardListener<>(sourceElement, sourceProperty,
                                                                                        guardElement, guardProperty));
         }
@@ -301,7 +300,6 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             reverseCopyListeners.put(targetProperty, new CopyChildScoreBoardListener<>(sourceElement, sourceProperty,
                                                                                        guardElement, guardProperty));
         }
@@ -356,7 +354,6 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
@@ -412,7 +409,6 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
@@ -510,7 +506,11 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
             value = (T) _computeValue(prop, value, last, source, flag);
             if (reverseCopyListeners.containsKey(prop) && reverseCopyListeners.get(prop).isActive() &&
                 source != Source.COPY) {
-                reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, value, last), source);
+                // a file sets only this copy, never the element it's copied from
+                if (!source.isFile()) {
+                    reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, value, last),
+                                                                    source);
+                }
                 return false;
             }
             if (Objects.equals(value, last)) { return false; }
@@ -645,7 +645,11 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
             if (!mayAdd(prop, item, source)) { return false; }
             if (reverseCopyListeners.containsKey(prop) && reverseCopyListeners.get(prop).isActive() &&
                 source != Source.COPY) {
-                reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, item, false), source);
+                // a file sets only this copy, never the element it's copied from
+                if (!source.isFile()) {
+                    reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, item, false),
+                                                                    source);
+                }
                 return false;
             }
             if (map.containsKey(id) && map.get(id).equals(item)) { return true; }
@@ -711,7 +715,11 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
             if (!mayRemove(prop, item, source)) { return false; }
             if (reverseCopyListeners.containsKey(prop) && reverseCopyListeners.get(prop).isActive() &&
                 source != Source.COPY) {
-                reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, item, true), source);
+                // a file sets only this copy, never the element it's copied from
+                if (!source.isFile()) {
+                    reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, item, true),
+                                                                    source);
+                }
                 return false;
             }
             if (children.get(prop).get(id) == item) {
