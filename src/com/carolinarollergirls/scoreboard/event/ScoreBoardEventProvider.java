@@ -140,6 +140,7 @@ public interface ScoreBoardEventProvider extends ValueWithId, Comparable<ScoreBo
         // the following are intended for use as writeProtection Override only;
         ANY_INTERNAL(true, false),
         ANY_FILE(false, true),
+        NON_FILE(true, false),
         NON_WS(true, true);
 
         private Source(boolean internal_, boolean file_) {

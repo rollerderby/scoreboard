@@ -45,19 +45,10 @@ public class MirrorScoreBoardEventProviderImpl<M extends ScoreBoardEventProvider
     }
 
     @Override
-    protected Object computeValue(Value<?> prop, Object value, Object last, Source source, Flag flag) {
-        if (source.isFile()) { return last; }
-        return value;
-    }
-
-    @Override
     public ScoreBoardEventProvider create(Child<? extends ScoreBoardEventProvider> prop, String id, Source source) {
         synchronized (coreLock) {
-            if (!source.isFile()) {
-                sourceElement.getOrCreate(propertyMap.getOrDefault(prop, prop), id, source);
-                return get(prop, id);
-            }
-            return null;
+            sourceElement.getOrCreate(propertyMap.getOrDefault(prop, prop), id, source);
+            return get(prop, id);
         }
     }
 
@@ -135,6 +126,7 @@ public class MirrorScoreBoardEventProviderImpl<M extends ScoreBoardEventProvider
             sourceElement, sourceProperty, new ChildToMirrorScoreBoardListener<>(this, targetProperty));
         sourceElement.addScoreBoardListener(l);
         providers.put(l, sourceElement);
+        addWriteProtectionOverride(targetProperty, Source.NON_FILE);
         reverseCopyListeners.put(targetProperty,
                                  new ChildFromMirrorScoreBoardListener<>(sourceElement, sourceProperty));
         for (T element : sourceElement.getAll(sourceProperty)) { add(targetProperty, toMirror(element), Source.COPY); }

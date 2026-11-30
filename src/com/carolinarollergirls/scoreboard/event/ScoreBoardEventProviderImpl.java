@@ -224,6 +224,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (writeProtectionOverride.get(prop) == null || source == null) { return false; }
         if (writeProtectionOverride.get(prop) == Source.ANY_INTERNAL) { return source.isInternal(); }
         if (writeProtectionOverride.get(prop) == Source.ANY_FILE) { return source.isFile(); }
+        if (writeProtectionOverride.get(prop) == Source.NON_FILE) { return !source.isFile(); }
         if (writeProtectionOverride.get(prop) == Source.NON_WS) { return source.isFile() || source.isInternal(); }
         if (writeProtectionOverride.get(prop) == source) { return true; }
         return false;
@@ -262,6 +263,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
+            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             reverseCopyListeners.put(targetProperty, new CopyValueScoreBoardListener<>(sourceElement, sourceProperty,
                                                                                        guardElement, guardProperty));
         }
@@ -299,6 +301,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
+            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             reverseCopyListeners.put(targetProperty, new CopyChildScoreBoardListener<>(sourceElement, sourceProperty,
                                                                                        guardElement, guardProperty));
         }
@@ -353,6 +356,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
+            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
@@ -408,6 +412,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
+            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
@@ -575,11 +580,9 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
     public <T extends ScoreBoardEventProvider> T getOrCreate(Child<T> prop, String id, Source source) {
         synchronized (coreLock) {
             T result = get(prop, id);
-            if (result == null) {
-                result = (T) create(prop, id, source);
-                add(prop, result, source);
-            }
-            return result;
+            if (result != null) { return result; }
+            add(prop, (T) create(prop, id, source), source);
+            return get(prop, id);
         }
     }
     @Override
@@ -636,6 +639,8 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
             if (item instanceof ScoreBoardEventProvider && ((ScoreBoardEventProvider) item).getParent() == this) {
                 id = ((ScoreBoardEventProvider) item).getProviderId();
             }
+            Map<String, ValueWithId> map = children.get(prop);
+            if (map.containsKey(id) && map.get(id).equals(item)) { return false; }
             if (!isWritable(prop, id, source)) { return false; }
             if (!mayAdd(prop, item, source)) { return false; }
             if (reverseCopyListeners.containsKey(prop) && reverseCopyListeners.get(prop).isActive() &&
@@ -643,8 +648,7 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
                 reverseCopyListeners.get(prop).scoreBoardChange(new ScoreBoardEvent<>(this, prop, item, false), source);
                 return false;
             }
-            Map<String, ValueWithId> map = children.get(prop);
-            if (map.containsKey(id) && map.get(id).equals(item)) { return false; }
+            if (map.containsKey(id) && map.get(id).equals(item)) { return true; }
             map.put(id, item);
             _itemAdded(prop, item, source);
             return true;
