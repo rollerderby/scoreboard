@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets.Ruleset;
 import com.carolinarollergirls.scoreboard.event.Child;
@@ -78,6 +79,8 @@ public interface Game extends ScoreBoardEventProvider {
     public String getRulesetName();
 
     public String getFilename();
+    /** The game as it is written to its JSON file. */
+    public Map<String, Object> getJsonState();
 
     public void exportDone(boolean success, String failureText);
     public void clearStatsbookError();

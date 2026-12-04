@@ -209,6 +209,21 @@
   </div>
 
   <div id="NewGameDialog" sbContext="^">
+    <div
+      class="sbSegment sbHide"
+      sbContext="Tracks"
+      sbForeach="PulledGame"
+      sbClass="sbHide: Id, HandedOver, /ScoreBoard.CurrentGame.Game: opHideHandOver"
+    >
+      <div class="sbGroup sbHeader"><span>Current Game From Tournament Server</span></div>
+      <div class="sbGroup sbStack">
+        <span
+          >Once the paperwork has been checked, hand <span sbDisplay="Name"></span> over to the tournament server for review. Changes can
+          then only be made there, unless the game is taken back on the Tracks page.</span
+        >
+        <button sbSet="HandOver: true">Hand Over</button>
+      </div>
+    </div>
     <div class="sbSegment">
       <div class="sbGroup sbHeader"><span>Start a Prepared Game</span></div>
       <div class="sbGroup sbStack">
@@ -222,6 +237,22 @@
           ></option>
         </select>
         <button disabled sbSet="CurrentGame.Game: opFetchGame" sbCall="sbCloseDialog">Start Prepared Game</button>
+      </div>
+    </div>
+    <div class="sbSegment" sbClass="sbHide: /ScoreBoard.Settings.Setting(ScoreBoard.Tracks.Server): sbIsEmpty">
+      <div class="sbGroup sbHeader"><span>Start From Tournament Server</span></div>
+      <div class="sbGroup sbStack" sbContext="Tracks">
+        <select sbCall="opEnableStartButton">
+          <option value="">No Game Selected</option>
+          <option
+            sbForeach="ServerGame:: opServerGameSort"
+            sbAttr="value: Id"
+            sbClass="sbHide: RunsOn: opIsNotPullable"
+            sbDisplay="Name: opServerGameLabel"
+          ></option>
+        </select>
+        <span class="Error" sbDisplay="ServerError"></span>
+        <button disabled sbCall="opPullServerGame">Pull and Start Prepared Game</button>
       </div>
     </div>
     <div class="sbSegment">

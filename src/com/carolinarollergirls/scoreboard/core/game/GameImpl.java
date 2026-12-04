@@ -1244,6 +1244,11 @@ public final class GameImpl extends ScoreBoardEventProviderImpl<Game> implements
         return get(FILENAME);
     }
 
+    @Override
+    public Map<String, Object> getJsonState() {
+        return jsonSnapshotter.getState();
+    }
+
     public String checkNewFilename(String baseName) {
         String fullName = baseName;
         int suffix = 0;
