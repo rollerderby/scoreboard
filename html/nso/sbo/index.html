@@ -9,13 +9,15 @@
     <script type="text/javascript" src="/json/core.js"></script>
   </head>
 
-  <body>
+  <body class="sbNoAttentionGrab">
     <div id="tabsDiv" sbContext="ScoreBoard.Game([game])">
       <div id="helpLink">
         <a href="https://github.com/rollerderby/scoreboard/wiki/Scoreboard-Operation" target="_blank">Operator help</a>
         (<a href="/documentation/wiki-snapshot.html#Scoreboard-Operation" target="_blank">Offline version</a>)
       </div>
-      <div id="operatorIdDiv">Operator: <a class="operatorId"></a></div>
+      <div id="operatorIdDiv">
+        Operator: <a class="operatorId"></a> <button sbToggle="/ScoreBoard.AttentionGrab: sbActive">Ask for a Timeout</button>
+      </div>
       <a id="sbIndexLink" href="/">Back to index page</a>
       <div class="GameAdvance" sbInclude="/components/game-advance/"></div>
       <ul id="tabBar">
