@@ -4,8 +4,9 @@ import com.carolinarollergirls.scoreboard.event.ScoreBoardEventProvider.Source;
 
 public class CopyChildScoreBoardListener<T extends ValueWithId> extends CopyScoreBoardListener<T> {
     CopyChildScoreBoardListener(ScoreBoardEventProvider targetElement, Child<T> targetProperty,
-                                ScoreBoardEventProvider guardElement, Value<Boolean> guardProperty) {
-        super(guardElement, guardProperty);
+                                SourceGetter sourceGetter, ScoreBoardEventProvider guardElement,
+                                Value<Boolean> guardProperty) {
+        super(sourceGetter, guardElement, guardProperty);
         this.targetElement = targetElement;
         this.targetProperty = targetProperty;
     }
@@ -19,7 +20,7 @@ public class CopyChildScoreBoardListener<T extends ValueWithId> extends CopyScor
     @Override
     @SuppressWarnings("unchecked")
     public void scoreBoardChange(ScoreBoardEvent<T> event, Source source) {
-        if (isActive() && targetElement != null) {
+        if (isActive() && targetElement != null && !source.isFile()) {
             if (event.isRemove()) {
                 targetElement.remove(targetProperty, event.getValue().getId(), source);
             } else {

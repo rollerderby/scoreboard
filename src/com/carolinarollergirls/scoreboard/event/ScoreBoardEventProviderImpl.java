@@ -207,12 +207,14 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
     public void addWriteProtection(Property<?> prop) { addWriteProtectionOverride(prop, null); }
     /**
      * Make a property read only and mark the given source as exception.
-     * When called multiple times, exceptions are aggregated.
+     * When called multiple times, exceptions are overwritten.
      */
     public void addWriteProtectionOverride(Property<?> prop, Source override) {
         checkProperty(prop);
         writeProtectionOverride.put(prop, override);
     }
+    protected void removeWriteProtection(Property<?> prop) { writeProtectionOverride.remove(prop); }
+
     public boolean isWritable(Property<?> prop, Source source) {
         checkProperty(prop);
         if (source == Source.UNLINK && prop != ID && prop != READONLY &&
@@ -257,17 +259,24 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         sourceElement.checkProperty(sourceProperty);
         ScoreBoardListener l = new ConditionalScoreBoardListener<>(
             sourceElement, sourceProperty,
-            new CopyValueScoreBoardListener<>(this, targetProperty, guardElement, guardProperty));
+            new CopyValueScoreBoardListener<>(this, targetProperty, () -> sourceElement, guardElement, guardProperty));
         sourceElement.addScoreBoardListener(l);
         providers.put(l, sourceElement);
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
-            reverseCopyListeners.put(targetProperty, new CopyValueScoreBoardListener<>(sourceElement, sourceProperty,
-                                                                                       guardElement, guardProperty));
+            reverseCopyListeners.put(
+                targetProperty, new CopyValueScoreBoardListener<>(sourceElement, sourceProperty,
+                                                                  () -> sourceElement, guardElement, guardProperty));
         }
-        if (guardElement == null || guardElement.get(guardProperty)) {
+        if (guardElement != null) {
+            ScoreBoardListener gl = new GuardWatchScoreBoardListener(
+                this, targetProperty, () -> sourceElement, sourceProperty, guardElement, guardProperty, readonly);
+            guardElement.addScoreBoardListener(gl);
+            providers.put(gl, guardElement);
+            gl.scoreBoardChange(
+                new ScoreBoardEvent<>(guardElement, guardProperty, guardElement.get(guardProperty), null));
+        } else {
             set(targetProperty, sourceElement.get(sourceProperty), Source.COPY);
         }
         return l;
@@ -295,17 +304,24 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         sourceElement.checkProperty(sourceProperty);
         ScoreBoardListener l = new ConditionalScoreBoardListener<>(
             sourceElement, sourceProperty,
-            new CopyChildScoreBoardListener<>(this, targetProperty, guardElement, guardProperty));
+            new CopyChildScoreBoardListener<>(this, targetProperty, () -> sourceElement, guardElement, guardProperty));
         sourceElement.addScoreBoardListener(l);
         providers.put(l, sourceElement);
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
-            reverseCopyListeners.put(targetProperty, new CopyChildScoreBoardListener<>(sourceElement, sourceProperty,
-                                                                                       guardElement, guardProperty));
+            reverseCopyListeners.put(
+                targetProperty, new CopyChildScoreBoardListener<>(sourceElement, sourceProperty,
+                                                                  () -> sourceElement, guardElement, guardProperty));
         }
-        if ((guardElement == null || guardElement.get(guardProperty))) {
+        if (guardElement != null) {
+            ScoreBoardListener gl = new GuardWatchScoreBoardListener(
+                this, targetProperty, () -> sourceElement, sourceProperty, guardElement, guardProperty, readonly);
+            guardElement.addScoreBoardListener(gl);
+            providers.put(gl, guardElement);
+            gl.scoreBoardChange(
+                new ScoreBoardEvent<>(guardElement, guardProperty, guardElement.get(guardProperty), null));
+        } else {
             for (T element : sourceElement.getAll(sourceProperty)) { add(targetProperty, element, Source.COPY); }
         }
         return l;
@@ -351,24 +367,37 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         indirectionElement.checkProperty(indirectionProperty);
         ScoreBoardListener l = new IndirectScoreBoardListener<>(
             indirectionElement, indirectionProperty, sourceProperty,
-            new CopyValueScoreBoardListener<>(this, targetProperty, guardElement, guardProperty));
+            new CopyValueScoreBoardListener<>(
+                this, targetProperty,
+                ()
+                    -> (ScoreBoardEventProvider) indirectionElement.get(indirectionProperty),
+                guardElement, guardProperty));
         providers.put(l, null);
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
                     public void scoreBoardChange(ScoreBoardEvent<?> event) {
+                        ScoreBoardEventProvider sourceElement = (ScoreBoardEventProvider) event.getValue();
                         reverseCopyListeners.put(targetProperty, new CopyValueScoreBoardListener<>(
-                                                                     (ScoreBoardEventProvider) event.getValue(),
-                                                                     sourceProperty, guardElement, guardProperty));
+                                                                     sourceElement, sourceProperty,
+                                                                     () -> sourceElement, guardElement, guardProperty));
                     }
                 });
             indirectionElement.addScoreBoardListener(reverseListener);
             reverseListener.scoreBoardChange(new ScoreBoardEvent<>(indirectionElement, indirectionProperty,
                                                                    indirectionElement.get(indirectionProperty), null));
+        }
+        if (guardElement != null) {
+            ScoreBoardListener gl = new GuardWatchScoreBoardListener(
+                this, targetProperty,
+                ()
+                    -> (ScoreBoardEventProvider) indirectionElement.get(indirectionProperty),
+                sourceProperty, guardElement, guardProperty, readonly);
+            guardElement.addScoreBoardListener(gl);
+            providers.put(gl, guardElement);
         }
         return l;
     }
@@ -407,24 +436,37 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         indirectionElement.checkProperty(indirectionProperty);
         ScoreBoardListener l = new IndirectScoreBoardListener<>(
             indirectionElement, indirectionProperty, sourceProperty,
-            new CopyChildScoreBoardListener<>(this, targetProperty, guardElement, guardProperty));
+            new CopyChildScoreBoardListener<>(
+                this, targetProperty,
+                ()
+                    -> (ScoreBoardEventProvider) indirectionElement.get(indirectionProperty),
+                guardElement, guardProperty));
         providers.put(l, null);
         if (readonly) {
             addWriteProtectionOverride(targetProperty, Source.COPY);
         } else {
-            addWriteProtectionOverride(targetProperty, Source.NON_FILE);
             ScoreBoardListener reverseListener =
                 new ConditionalScoreBoardListener<>(indirectionElement, indirectionProperty, new ScoreBoardListener() {
                     @Override
                     public void scoreBoardChange(ScoreBoardEvent<?> event) {
+                        ScoreBoardEventProvider sourceElement = (ScoreBoardEventProvider) event.getValue();
                         reverseCopyListeners.put(targetProperty, new CopyChildScoreBoardListener<>(
-                                                                     (ScoreBoardEventProvider) event.getValue(),
-                                                                     sourceProperty, guardElement, guardProperty));
+                                                                     sourceElement, sourceProperty,
+                                                                     () -> sourceElement, guardElement, guardProperty));
                     }
                 });
             indirectionElement.addScoreBoardListener(reverseListener);
             reverseListener.scoreBoardChange(new ScoreBoardEvent<>(indirectionElement, indirectionProperty,
                                                                    indirectionElement.get(indirectionProperty), null));
+        }
+        if (guardElement != null) {
+            ScoreBoardListener gl = new GuardWatchScoreBoardListener(
+                this, targetProperty,
+                ()
+                    -> (ScoreBoardEventProvider) indirectionElement.get(indirectionProperty),
+                sourceProperty, guardElement, guardProperty, readonly);
+            guardElement.addScoreBoardListener(gl);
+            providers.put(gl, guardElement);
         }
         return l;
     }
