@@ -121,8 +121,8 @@ div.AnimatedPanel.AnimationDelay { transition: transform 1s ease-in-out .3s; }
 .ClockBox .Time.ShowInIntermission { width: 100%; } 
 .ClockBox .Time.Hidden { display: none; }
 
-.Clock { margin-left: -9999em; float: left; } 
-.Clock.Show { margin-left: 0; } 
+.ClockBox .Clock { margin-left: -9999em; float: left; } 
+.ClockBox .Clock.Show { margin-left: 0; } 
 
 
 /*********
