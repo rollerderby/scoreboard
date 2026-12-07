@@ -16,6 +16,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Fielding;
 import com.carolinarollergirls.scoreboard.core.interfaces.FloorPosition;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.PreparedTeam;
 import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets;
 import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets.Ruleset;
@@ -659,5 +660,19 @@ public class TeamImplTests {
         assertEquals(skater1, team.getPosition(FloorPosition.JAMMER).getSkater());
         assertEquals(team.getPosition(FloorPosition.JAMMER), skater1.getPosition());
         assertEquals(Role.JAMMER, skater1.getRole());
+    }
+
+    @Test
+    public void testSyncOnKeepsStoredAlternateNames() {
+        String sbId = Team.AlternateNameId.SCOREBOARD.toString();
+        PreparedTeam pt = sb.getOrCreate(ScoreBoard.PREPARED_TEAM, "pt");
+        pt.add(Team.ALTERNATE_NAME, new ValWithId(sbId, "Stored"));
+        team.loadPreparedTeam(pt);
+        team.set(Team.PREPARED_TEAM_CONNECTED, false);
+        team.add(Team.ALTERNATE_NAME, new ValWithId(sbId, "Game"));
+
+        team.set(Team.PREPARED_TEAM_CONNECTED, true);
+        assertEquals("Stored", pt.get(Team.ALTERNATE_NAME, sbId).getValue());
+        assertEquals("Stored", team.get(Team.ALTERNATE_NAME, sbId).getValue());
     }
 }
