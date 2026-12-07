@@ -9,7 +9,7 @@
         >
       </button>
       <button sbToggle="$.Penalties.UseLT">
-        CRG Tracks Lineups<span class="sbTooltip"
+        CRG Tracks Lineups<span class="sbTooltip Below"
           >Enable when using ePLT or eLT.<br />
           Disable otherwise, including when using ePT only.</span
         >
@@ -118,13 +118,13 @@
         </select>
         <span class="sbTooltip">Triggers when the lineup clock reaches the configured duration and "Five Seconds" <em>has</em> been marked.</span>
       </span>
-      <button sbToggle="$.Auto5">
+      <button sbToggle="$.Auto5" class="sbHasTooltip">
         Auto 5s<span class="sbTooltip"
           >Switches 5s to on when 5s of lineup are left.<br />Recommended to be enabled for eJT, which has a per-jam override.<br />Strongly
           recommended to be disabled for SBO.</span
         >
       </button>
-      <button sbToggle="$.AutoEndJam">
+      <button sbToggle="$.AutoEndJam" class="sbHasTooltip">
         Auto End Jams<span class="sbTooltip"
           >Triggers "Stop Jam" after the jam has reached the configured length.<br />
           Use with caution - if the jam is not whistled dead at the right time, clocks will be off.<br />

@@ -47,6 +47,7 @@ public class MirrorScoreBoardEventProviderImpl<M extends ScoreBoardEventProvider
     @Override
     public ScoreBoardEventProvider create(Child<? extends ScoreBoardEventProvider> prop, String id, Source source) {
         synchronized (coreLock) {
+            if (sourceElement == null) { return null; }
             sourceElement.getOrCreate(propertyMap.getOrDefault(prop, prop), id, source);
             return get(prop, id);
         }
@@ -157,7 +158,7 @@ public class MirrorScoreBoardEventProviderImpl<M extends ScoreBoardEventProvider
     public class ChildFromMirrorScoreBoardListener<T extends ScoreBoardEventProvider>
         extends CopyScoreBoardListener<MirrorScoreBoardEventProvider<T>> {
         public ChildFromMirrorScoreBoardListener(ScoreBoardEventProvider targetElement, Child<T> targetProperty) {
-            super(null, null);
+            super(() -> null, null, null);
             this.targetElement = targetElement;
             this.targetProperty = targetProperty;
         }

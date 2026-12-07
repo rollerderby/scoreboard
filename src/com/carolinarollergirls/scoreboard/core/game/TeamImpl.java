@@ -109,17 +109,17 @@ public final class TeamImpl extends ScoreBoardEventProviderImpl<Team> implements
     }
     public TeamImpl(Game g, Team source) {
         this(g, source.getProviderId());
-        set(PREPARED_TEAM_CONNECTED, source.get(PREPARED_TEAM_CONNECTED));
         set(PREPARED_TEAM, source.get(PREPARED_TEAM));
+        set(PREPARED_TEAM_CONNECTED, source.get(PREPARED_TEAM_CONNECTED));
         set(UNIFORM_COLOR, source.get(UNIFORM_COLOR));
         if (!get(PREPARED_TEAM_CONNECTED)) {
             set(LEAGUE_NAME, source.get(LEAGUE_NAME));
             set(TEAM_NAME, source.get(TEAM_NAME));
             set(LOGO, source.get(LOGO));
+            for (ValWithId an : source.getAll(ALTERNATE_NAME)) { add(ALTERNATE_NAME, an); }
+            for (ValWithId c : source.getAll(COLOR)) { add(COLOR, c); }
+            for (Skater s : source.getAll(SKATER)) { add(SKATER, new SkaterImpl(this, s)); }
         }
-        for (ValWithId an : source.getAll(ALTERNATE_NAME)) { add(ALTERNATE_NAME, an); }
-        for (ValWithId c : source.getAll(COLOR)) { add(COLOR, c); }
-        for (Skater s : source.getAll(SKATER)) { add(SKATER, new SkaterImpl(this, s)); }
     }
 
     @Override
@@ -304,6 +304,20 @@ public final class TeamImpl extends ScoreBoardEventProviderImpl<Team> implements
             game.stopJamTO();
         } else if (prop == CAPTAIN && last != null) {
             ((Skater) last).set(Skater.FLAGS, "");
+        } else if (prop == PREPARED_TEAM_CONNECTED && flag != Flag.SPECIAL_CASE && (Boolean) value) {
+            for (Skater s : getAll(SKATER)) {
+                if (s.get(Skater.PREPARED_SKATER) == null) { remove(SKATER, s); }
+            }
+            for (PreparedSkater ps : get(PREPARED_TEAM).getAll(PreparedTeam.SKATER)) {
+                boolean found = false;
+                for (Skater s : getAll(SKATER)) {
+                    if (s.get(Skater.PREPARED_SKATER) == ps) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found) { add(SKATER, new SkaterImpl(TeamImpl.this, ps, null)); }
+            }
         }
     }
 
@@ -939,20 +953,20 @@ public final class TeamImpl extends ScoreBoardEventProviderImpl<Team> implements
         new IndirectScoreBoardListener<>(this, PREPARED_TEAM, PreparedTeam.SKATER, new ScoreBoardListener() {
             @Override
             public void scoreBoardChange(ScoreBoardEvent<?> event) {
-                if (get(PREPARED_TEAM_CONNECTED)) {
-                    PreparedSkater ps = (PreparedSkater) event.getValue();
+                PreparedSkater ps = (PreparedSkater) event.getValue();
+                if (!event.isRemove()) {
+                    if (nextSkaterId != null) {
+                        add(SKATER, new SkaterImpl(TeamImpl.this, ps, nextSkaterId));
+                        nextSkaterId = null;
+                    }
+                } else {
                     for (Skater s : getAll(SKATER)) {
                         if (ps == s.get(Skater.PREPARED_SKATER)) {
-                            if (event.isRemove() && getGame().get(Game.STATE) == Game.State.PREPARED) {
-                                // removing Skaters after game start might break stats
-                                remove(SKATER, s);
+                            if (!get(PREPARED_TEAM_CONNECTED) || !remove(SKATER, s)) {
+                                s.set(Skater.PREPARED_SKATER, null);
                             }
                             return;
                         }
-                    }
-                    if (!event.isRemove()) {
-                        add(SKATER, new SkaterImpl(TeamImpl.this, ps, nextSkaterId));
-                        nextSkaterId = null;
                     }
                 }
             }
