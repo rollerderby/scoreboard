@@ -367,6 +367,34 @@ public class TracksImplTests {
     }
 
     @Test
+    public void testValuesReadOnlyFromScreens() {
+        pullOn(track2);
+        ((TracksImpl) track2.getTracks()).sendStatus();
+        tick(track3);
+        ServerGame sg = track3.getTracks().get(Tracks.SERVER_GAME, "g1");
+        PulledGame pg = track2.getTracks().get(Tracks.PULLED_GAME, "g1");
+        TrackGame tg = server.getTracks().get(Tracks.TRACK_GAME, "g1");
+        Track t = server.getTracks().get(Tracks.TRACK, "2");
+
+        sg.set(ServerGame.RUNS_ON, "5", Source.WS);
+        pg.set(PulledGame.SERVER, "elsewhere", Source.WS);
+        pg.set(PulledGame.HANDED_OVER, 1L, Source.WS);
+        tg.set(TrackGame.TRACK_NAME, "5", Source.WS);
+        t.set(Track.SCORE_1, 99, Source.WS);
+        t.set(Track.CONNECTED, false, Source.WS);
+        assertEquals("2", sg.get(ServerGame.RUNS_ON));
+        assertEquals("tournament", pg.get(PulledGame.SERVER));
+        assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
+        assertEquals("2", tg.get(TrackGame.TRACK_NAME));
+        assertEquals(0, (int) t.get(Track.SCORE_1));
+        assertTrue(t.get(Track.CONNECTED));
+
+        // the commands still work from a screen
+        tg.execute(TrackGame.RELEASE, Source.WS);
+        assertNull(server.getTracks().get(Tracks.TRACK_GAME, "g1"));
+    }
+
+    @Test
     public void testTrackStatus() {
         Game g = pullOn(track2);
         g.getTeam(Team.ID_1).set(Team.TEAM_NAME, "Home");

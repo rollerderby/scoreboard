@@ -11,6 +11,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -658,10 +659,18 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         return null;
     }
 
+    /** Only this scoreboard sets these values; screens run the commands. */
+    private static void protectValues(ScoreBoardEventProviderImpl<?> p, Collection<Property<?>> props) {
+        for (Property<?> prop : props) {
+            if (!(prop instanceof Command)) { p.addWriteProtectionOverride(prop, Source.NON_WS); }
+        }
+    }
+
     public class ServerGameImpl extends ScoreBoardEventProviderImpl<ServerGame> implements ServerGame {
         ServerGameImpl(Tracks parent, String id) {
             super(parent, id, Tracks.SERVER_GAME);
             addProperties(props);
+            protectValues(this, props);
         }
 
         @Override
@@ -682,6 +691,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         PulledGameImpl(Tracks parent, String id) {
             super(parent, id, Tracks.PULLED_GAME);
             addProperties(props);
+            protectValues(this, props);
         }
 
         @Override
@@ -719,6 +729,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         TrackGameImpl(Tracks parent, String id) {
             super(parent, id, Tracks.TRACK_GAME);
             addProperties(props);
+            protectValues(this, props);
         }
 
         @Override
@@ -731,6 +742,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         TrackImpl(Tracks parent, String id) {
             super(parent, id, Tracks.TRACK);
             addProperties(props);
+            protectValues(this, props);
         }
 
         @Override
