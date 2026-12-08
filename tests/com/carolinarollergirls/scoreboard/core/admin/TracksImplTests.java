@@ -124,6 +124,27 @@ public class TracksImplTests {
 
     private void advance(long time_ms) { ScoreBoardClock.getInstance().advance(time_ms); }
 
+    // in one batch as from the operator's screen, so the JSON state never shows a jam half started or ended, and
+    // the JSON state caught up afterwards, as it has long before the next button press on a real track
+    private void startJam(final Game g) {
+        g.runInBatch(new Runnable() {
+            @Override
+            public void run() {
+                g.startJam();
+            }
+        });
+        ((ScoreBoardImpl) g.getScoreBoard()).getJsm().waitForSent();
+    }
+    private void stopJamTO(final Game g) {
+        g.runInBatch(new Runnable() {
+            @Override
+            public void run() {
+                g.stopJamTO();
+            }
+        });
+        ((ScoreBoardImpl) g.getScoreBoard()).getJsm().waitForSent();
+    }
+
     // the game's JSON state is updated asynchronously - let it catch up as it would between ticks
     private void tick(ScoreBoardImpl sb) {
         sb.getJsm().waitForSent();
@@ -187,12 +208,14 @@ public class TracksImplTests {
         assertNull(track2.getTracks().readOnlyReason("ScoreBoard.CurrentGame.Team(1).TeamName"));
 
         // play a jam on the track
-        g.startJam();
+        startJam(g);
         advance(30000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 4);
-        tick(track2); // sends state from start of jam
+        tick(track2); // the game as written at the start of the jam, the points come with the end of the jam
+        assertEquals(Game.State.RUNNING, server.getGame("g1").get(Game.STATE));
+        assertTrue(server.getGame("g1").isInJam());
         assertEquals(0, server.getGame("g1").getTeam(Team.ID_1).getScore());
-        g.stopJamTO();
+        stopJamTO(g);
         advance(1000);
         tick(track2);
         assertEquals("", pg.get(PulledGame.ERROR));
@@ -211,13 +234,13 @@ public class TracksImplTests {
         assertEquals(pushed, (long) pg.get(PulledGame.PUSHED));
 
         // another jam, pushed again - replacing, not adding to, the copy
-        g.startJam();
+        startJam(g);
         advance(20000);
         g.getTeam(Team.ID_2).set(Team.TRIP_SCORE, 3);
-        tick(track2); // not sent during a jam
+        tick(track2); // the game as written at the start of the jam
         assertEquals(0, server.getGame("g1").getTeam(Team.ID_2).getScore());
-        assertFalse(server.getGame("g1").isInJam());
-        g.stopJamTO();
+        assertTrue(server.getGame("g1").isInJam());
+        stopJamTO(g);
         tick(track2);
         copy = server.getGame("g1");
         assertEquals(4, copy.getTeam(Team.ID_1).getScore());
@@ -231,12 +254,16 @@ public class TracksImplTests {
 
     @Test
     public void testOtherTrackCantPull() {
-        pullOn(track2);
+        Game g = pullOn(track2);
         assertNull(pullOn(track3));
         assertTrue(track3.getTracks().get(Tracks.SERVER_ERROR).contains("runs on track 2"));
 
         // released on the tournament server (say track 2's laptop broke down): track 3 can take over
         server.getTracks().get(Tracks.TRACK_GAME, "g1").execute(TrackGame.RELEASE);
+        // track 2 plays on, and finds out with its next push
+        startJam(g);
+        advance(10000);
+        stopJamTO(g);
         assertNotNull(pullOn(track3));
         assertEquals("3", server.getTracks().get(Tracks.TRACK_GAME, "g1").get(TrackGame.TRACK_NAME));
         tick(track2);
@@ -248,10 +275,10 @@ public class TracksImplTests {
         Game g = pullOn(track2);
         PulledGame pg = track2.getTracks().get(Tracks.PULLED_GAME, "g1");
         serverReachable = false;
-        g.startJam();
+        startJam(g);
         advance(10000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 2);
-        g.stopJamTO();
+        stopJamTO(g);
         tick(track2);
         assertEquals("Connection refused", pg.get(PulledGame.ERROR));
         assertEquals("Connection refused", track2.getTracks().get(Tracks.SERVER_ERROR));
@@ -267,10 +294,10 @@ public class TracksImplTests {
     public void testHandOverAndTakeBack() {
         Game g = pullOn(track2);
         PulledGame pg = track2.getTracks().get(Tracks.PULLED_GAME, "g1");
-        g.startJam();
+        startJam(g);
         advance(10000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 2);
-        g.stopJamTO();
+        stopJamTO(g);
         // ended early, during a timeout, as with End Game on the IGRF tab
         advance(31000); // after the time the teams have to call an official review
         g.timeout();
@@ -343,7 +370,7 @@ public class TracksImplTests {
     public void testTrackStatus() {
         Game g = pullOn(track2);
         g.getTeam(Team.ID_1).set(Team.TEAM_NAME, "Home");
-        g.startJam();
+        startJam(g);
         advance(12300);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 4);
         g.getTeam(Team.ID_2).set(Team.LEAD, true);
@@ -370,7 +397,7 @@ public class TracksImplTests {
         int sent = statusMessages;
         ((TracksImpl) track2.getTracks()).sendStatus();
         assertEquals(sent, statusMessages);
-        g.stopJamTO();
+        stopJamTO(g);
         ((TracksImpl) track2.getTracks()).sendStatus();
         assertEquals(sent + 1, statusMessages);
         assertEquals("Lineup", t.get(Track.CLOCK));
@@ -385,12 +412,12 @@ public class TracksImplTests {
         assertEquals("1", t.get(Track.TIMEOUT_OWNER));
         assertFalse(t.get(Track.OFFICIAL_REVIEW));
         advance(30000);
-        g.stopJamTO();
+        stopJamTO(g);
         advance(1000);
-        g.startJam();
+        startJam(g);
         ((TracksImpl) track2.getTracks()).sendStatus();
         assertEquals("", t.get(Track.TIMEOUT_OWNER));
-        g.stopJamTO();
+        stopJamTO(g);
         ((TracksImpl) track2.getTracks()).sendStatus();
 
         // no word from the track for a while
@@ -454,11 +481,11 @@ public class TracksImplTests {
         Skater s = t.getOrCreate(Team.SKATER, "s1");
         s.set(Skater.ROSTER_NUMBER, "12");
         t.field(s, Role.BLOCKER);
-        g.startJam();
+        startJam(g);
         advance(20000);
         s.setPenaltyBox(true);
         advance(10000);
-        g.stopJamTO();
+        stopJamTO(g);
         // still in the box in the next jam
         tick(track2);
         assertEquals("", track2.getTracks().get(Tracks.PULLED_GAME, "g1").get(PulledGame.ERROR));
