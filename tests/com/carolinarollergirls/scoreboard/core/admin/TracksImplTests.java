@@ -136,7 +136,7 @@ public class TracksImplTests {
     public void testOnlyWhenSetUp() {
         server.getSettings().set(Tracks.SETTING_TOURNAMENT_SERVER, "false");
         try {
-            server.getTracks().handle("games", new HashMap<String, String>(), null, "192.168.1.12");
+            server.getTracks().handle("games", new HashMap<>(), null, "192.168.1.12");
             fail();
         } catch (TracksException e) { assertEquals(403, e.getStatus()); }
         track2.getTracks().tick();
@@ -150,7 +150,7 @@ public class TracksImplTests {
         assertEquals("", track2.getTracks().get(Tracks.SERVER_ERROR));
         ServerGame sg = track2.getTracks().get(Tracks.SERVER_GAME, "g1");
         assertEquals("7", sg.get(ServerGame.GAME_NO));
-        assertEquals("2", sg.get(ServerGame.TRACK));
+        assertEquals("2", sg.get(ServerGame.TRACK_NAME));
         assertEquals("Prepared", sg.get(ServerGame.STATE));
         assertEquals("", sg.get(ServerGame.RUNS_ON));
         assertTrue(sg.get(ServerGame.NAME).contains("Home"));
@@ -169,9 +169,9 @@ public class TracksImplTests {
         assertEquals("Home", g.getTeam(Team.ID_1).get(Team.TEAM_NAME));
         assertEquals(g, track2.getCurrentGame().getSourceElement());
         PulledGame pg = track2.getTracks().get(Tracks.PULLED_GAME, "g1");
-        assertEquals("2", pg.get(PulledGame.TRACK));
+        assertEquals("2", pg.get(PulledGame.TRACK_NAME));
         TrackGame tg = server.getTracks().get(Tracks.TRACK_GAME, "g1");
-        assertEquals("2", tg.get(TrackGame.TRACK));
+        assertEquals("2", tg.get(TrackGame.TRACK_NAME));
 
         // the copy on the tournament server can't be changed, the track's can
         assertNotNull(server.getTracks().readOnlyReason("ScoreBoard.Game(g1).Team(1).TeamName"));
@@ -232,7 +232,7 @@ public class TracksImplTests {
         // released on the tournament server (say track 2's laptop broke down): track 3 can take over
         server.getTracks().get(Tracks.TRACK_GAME, "g1").execute(TrackGame.RELEASE);
         assertNotNull(pullOn(track3));
-        assertEquals("3", server.getTracks().get(Tracks.TRACK_GAME, "g1").get(TrackGame.TRACK));
+        assertEquals("3", server.getTracks().get(Tracks.TRACK_GAME, "g1").get(TrackGame.TRACK_NAME));
         track2.getTracks().tick();
         assertTrue(track2.getTracks().get(Tracks.PULLED_GAME, "g1").get(PulledGame.ERROR).contains("track 3"));
     }
@@ -402,7 +402,7 @@ public class TracksImplTests {
         assertNotNull(server.getTracks().get(Tracks.TRACK, "2")); // not while it's connected
         Map<String, String> track2Param = new HashMap<>();
         track2Param.put("track", "2");
-        server.getTracks().handle("gone", track2Param, new HashMap<String, Object>(), "192.168.1.99");
+        server.getTracks().handle("gone", track2Param, new HashMap<>(), "192.168.1.99");
         assertTrue(t.get(Track.CONNECTED));
         track2.getSettings().set(Tracks.SETTING_TRACK, "");
         ((TracksImpl) track2.getTracks()).sendStatus();

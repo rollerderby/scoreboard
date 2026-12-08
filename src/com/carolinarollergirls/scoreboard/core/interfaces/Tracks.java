@@ -60,7 +60,7 @@ public interface Tracks extends ScoreBoardEventProvider {
         public static final Value<String> GAME_NO = new Value<>(String.class, "GameNo", "", props);
         public static final Value<String> DATE = new Value<>(String.class, "Date", "", props);
         public static final Value<String> START_TIME = new Value<>(String.class, "StartTime", "", props);
-        public static final Value<String> TRACK = new Value<>(String.class, "Track", "", props);
+        public static final Value<String> TRACK_NAME = new Value<>(String.class, "Track", "", props);
         public static final Value<String> STATE = new Value<>(String.class, "State", "", props);
         public static final Value<String> RUNS_ON = new Value<>(String.class, "RunsOn", "", props);
         public static final Value<Boolean> HANDED_OVER = new Value<>(Boolean.class, "HandedOver", false, props);
@@ -75,7 +75,7 @@ public interface Tracks extends ScoreBoardEventProvider {
 
         public static final Value<String> NAME = new Value<>(String.class, "Name", "", props);
         public static final Value<String> SERVER = new Value<>(String.class, "Server", "", props);
-        public static final Value<String> TRACK = new Value<>(String.class, "Track", "", props);
+        public static final Value<String> TRACK_NAME = new Value<>(String.class, "Track", "", props);
         public static final Value<Long> PULLED = new Value<>(Long.class, "Pulled", 0L, props);
         public static final Value<Long> PUSHED = new Value<>(Long.class, "Pushed", 0L, props);
         public static final Value<String> ERROR = new Value<>(String.class, "Error", "", props);
@@ -94,7 +94,7 @@ public interface Tracks extends ScoreBoardEventProvider {
         public static Collection<Property<?>> props = new ArrayList<>();
 
         public static final Value<String> NAME = new Value<>(String.class, "Name", "", props);
-        public static final Value<String> TRACK = new Value<>(String.class, "Track", "", props);
+        public static final Value<String> TRACK_NAME = new Value<>(String.class, "Track", "", props);
         public static final Value<Long> PULLED = new Value<>(Long.class, "Pulled", 0L, props);
         public static final Value<Long> PUSHED = new Value<>(Long.class, "Pushed", 0L, props);
         public static final Value<Long> HANDED_OVER = new Value<>(Long.class, "HandedOver", 0L, props);

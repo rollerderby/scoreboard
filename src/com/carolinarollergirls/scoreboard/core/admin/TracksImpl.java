@@ -179,7 +179,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             statusTrack = null;
             lastStatus = null;
             try {
-                remote.call(server, "gone", trackParam(track), new HashMap<String, Object>());
+                remote.call(server, "gone", trackParam(track), new HashMap<>());
             } catch (Exception e) { /* it times out on the tournament server then */
             }
         }
@@ -278,7 +278,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
 
     private void refresh(String server) {
         try {
-            Map<String, Object> r = remote.call(server, "games", new HashMap<String, String>(), null);
+            Map<String, Object> r = remote.call(server, "games", new HashMap<>(), null);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> games = (List<Map<String, Object>>) r.get("games");
             runInBatch(new Runnable() {
@@ -293,7 +293,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                         sg.set(ServerGame.GAME_NO, str(g.get("GameNo")));
                         sg.set(ServerGame.DATE, str(g.get("Date")));
                         sg.set(ServerGame.START_TIME, str(g.get("StartTime")));
-                        sg.set(ServerGame.TRACK, str(g.get("Track")));
+                        sg.set(ServerGame.TRACK_NAME, str(g.get("Track")));
                         sg.set(ServerGame.STATE, str(g.get("State")));
                         sg.set(ServerGame.RUNS_ON, str(g.get("RunsOn")));
                         sg.set(ServerGame.HANDED_OVER, Boolean.TRUE.equals(g.get("HandedOver")));
@@ -340,7 +340,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         }
         if (pg != null) { server = pg.get(PulledGame.SERVER); }
         try {
-            Map<String, Object> r = remote.call(server, "pull", params(gameId, track), new HashMap<String, Object>());
+            Map<String, Object> r = remote.call(server, "pull", params(gameId, track), new HashMap<>());
             @SuppressWarnings("unchecked")
             Map<String, Object> state = (Map<String, Object>) r.get("state");
             replaceGame(gameId, state);
@@ -350,7 +350,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 public void run() {
                     PulledGame p = getOrCreate(PULLED_GAME, gameId);
                     p.set(PulledGame.SERVER, pulledFrom);
-                    p.set(PulledGame.TRACK, track);
+                    p.set(PulledGame.TRACK_NAME, track);
                     p.set(PulledGame.PULLED, System.currentTimeMillis());
                     p.set(PulledGame.HANDED_OVER, 0L);
                     p.set(PulledGame.ERROR, "");
@@ -406,7 +406,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             try {
                 Map<String, Object> body = new HashMap<>();
                 body.put("state", state);
-                remote.call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK)), body);
+                remote.call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK_NAME)), body);
                 pushed.put(gameId, withoutClocks);
                 runInBatch(new Runnable() {
                     @Override
@@ -425,8 +425,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
 
     private void handOver(PulledGame pg) {
         try {
-            remote.call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK)),
-                        new HashMap<String, Object>());
+            remote.call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK_NAME)),
+                        new HashMap<>());
             synchronized (coreLock) { pg.set(PulledGame.HANDED_OVER, System.currentTimeMillis()); }
         } catch (Exception e) {
             synchronized (coreLock) { pg.set(PulledGame.ERROR, message(e)); }
@@ -511,7 +511,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                     m.put("Track", info(g, INFO_TRACK));
                     m.put("State", g.get(Game.STATE).toString());
                     TrackGame tg = get(TRACK_GAME, g.getId());
-                    m.put("RunsOn", tg == null ? "" : tg.get(TrackGame.TRACK));
+                    m.put("RunsOn", tg == null ? "" : tg.get(TrackGame.TRACK_NAME));
                     m.put("HandedOver", tg != null && tg.get(TrackGame.HANDED_OVER) != 0L);
                     games.add(m);
                 }
@@ -543,14 +543,14 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 if (g == scoreBoard.getCurrentGame().getSourceElement()) {
                     throw new TracksException(409, "This game is on the tournament server's own scoreboard.");
                 }
-                if (tg != null && !track.equals(tg.get(TrackGame.TRACK))) {
-                    throw new TracksException(409, "This game runs on track " + tg.get(TrackGame.TRACK) + ".");
+                if (tg != null && !track.equals(tg.get(TrackGame.TRACK_NAME))) {
+                    throw new TracksException(409, "This game runs on track " + tg.get(TrackGame.TRACK_NAME) + ".");
                 }
                 runInBatch(new Runnable() {
                     @Override
                     public void run() {
                         TrackGame t = getOrCreate(TRACK_GAME, gameId);
-                        t.set(TrackGame.TRACK, track);
+                        t.set(TrackGame.TRACK_NAME, track);
                         t.set(TrackGame.NAME, g.get(Game.NAME));
                         t.set(TrackGame.PULLED, System.currentTimeMillis());
                         t.set(TrackGame.HANDED_OVER, 0L);
@@ -564,8 +564,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             throw new TracksException(409, "This game hasn't been pulled by a track (or was released on the "
                                                + "tournament server). Pull it again.");
         }
-        if (!track.equals(tg.get(TrackGame.TRACK))) {
-            throw new TracksException(409, "This game runs on track " + tg.get(TrackGame.TRACK) + " now.");
+        if (!track.equals(tg.get(TrackGame.TRACK_NAME))) {
+            throw new TracksException(409, "This game runs on track " + tg.get(TrackGame.TRACK_NAME) + " now.");
         }
         if (tg.get(TrackGame.HANDED_OVER) != 0L) {
             if ("handover".equals(action)) { return result; }
@@ -615,7 +615,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         if (gameId == null) { return null; }
         TrackGame tg = get(TRACK_GAME, gameId);
         if (tg != null && tg.get(TrackGame.HANDED_OVER) == 0L) {
-            return "This game runs on track " + tg.get(TrackGame.TRACK) + ". Change it on that track's scoreboard.";
+            return "This game runs on track " + tg.get(TrackGame.TRACK_NAME) +
+                ". Change it on that track's scoreboard.";
         }
         PulledGame pg = get(PULLED_GAME, gameId);
         if (pg != null && pg.get(PulledGame.HANDED_OVER) != 0L) {
@@ -751,7 +752,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             if (in != null) { in.close(); }
             Map<String, Object> result;
             try {
-                result = text.isEmpty() ? new HashMap<String, Object>() : JSON.std.mapFrom(text);
+                result = text.isEmpty() ? new HashMap<>() : JSON.std.mapFrom(text);
             } catch (IOException e) {
                 throw new IOException("HTTP " + status + ": " + base + " doesn't answer as a tournament server");
             }

@@ -39,7 +39,7 @@ public class TracksServlet extends HttpServlet {
         String text = IOUtils.toString(request.getInputStream(), StandardCharsets.UTF_8);
         Map<String, Object> body;
         try {
-            body = text.isEmpty() ? new HashMap<String, Object>() : JSON.std.mapFrom(text);
+            body = text.isEmpty() ? new HashMap<>() : JSON.std.mapFrom(text);
         } catch (IOException e) {
             error(response, HttpServletResponse.SC_BAD_REQUEST, "Not JSON: " + e.getMessage());
             return;
