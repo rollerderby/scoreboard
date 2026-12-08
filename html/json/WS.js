@@ -5,6 +5,7 @@ var WS = {
   _afterLoadCallbacks: [],
   _Connected: false,
   _connectionStatus: $('<div>').attr('id', 'sbConnectionStatus').attr('status', 'loading').text('Loading'),
+  _attentionGrab: $('<div id="sbAttentionGrab" sbClass="sbActive: /ScoreBoard.AttentionGrab"><span class="AutoFit">We need a Timeout</span></div>'),
   _started: false,
   _preRegisterDone: false,
   state: {},
@@ -17,6 +18,7 @@ var WS = {
       WS._connect();
       WS._started = true;
       WS._connectionStatus.appendTo('body');
+      WS._attentionGrab.appendTo('body');
     }
   },
 

@@ -212,6 +212,10 @@ div.sbSheets { height: calc(100% - 10px); align-items: flex-start; flex-wrap: wr
 body:not(.sbNoConnectionStatus) #sbConnectionStatus:not([status="ready"]) { display: block; } 
 #sbConnectionStatus[status="loading"] { background-color: #A0A000; color: #000; cursor: wait; }
 
+#sbAttentionGrab { position: absolute; display: none; z-index: 9999; background-color: #ff9010; color: #000; width: 100%; height: 100%; opacity: 0.9; top: 0; left: 0; } 
+body:not(.sbNoAttentionGrab) #sbAttentionGrab.sbActive { display: flex; } 
+#sbAttentionGrab>span { width: 100%; height: 100%; }
+
 .ui-controlgroup>button { border-radius: 0; margin: 0; } 
 .ui-controlgroup>button:first-of-type { border-radius: 6px 0px 0px 6px; } 
 .ui-controlgroup>button:last-of-type { border-radius: 0px 6px 6px 0px; } 
