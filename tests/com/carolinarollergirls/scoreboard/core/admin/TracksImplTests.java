@@ -184,8 +184,8 @@ public class TracksImplTests {
         g.startJam();
         advance(30000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 4);
-        track2.getTracks().tick(); // not sent during a jam
-        assertEquals(Game.State.PREPARED, server.getGame("g1").get(Game.STATE));
+        track2.getTracks().tick(); // sends state from start of jam
+        assertEquals(0, server.getGame("g1").getTeam(Team.ID_1).getScore());
         g.stopJamTO();
         advance(1000);
         track2.getTracks().tick();

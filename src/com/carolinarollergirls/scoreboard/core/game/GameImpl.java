@@ -125,9 +125,7 @@ public final class GameImpl extends ScoreBoardEventProviderImpl<Game> implements
         add(CLOCK, new ClockImpl(this, Clock.ID_LINEUP));
         add(CLOCK, new ClockImpl(this, Clock.ID_TIMEOUT));
         add(CLOCK, new ClockImpl(this, Clock.ID_INTERMISSION));
-        for (String position : Game.DEFAULT_CALLED_BY_POSITIONS) {
-            getOfficialPosition(position);
-        }
+        for (String position : Game.DEFAULT_CALLED_BY_POSITIONS) { getOfficialPosition(position); }
         addWriteProtection(CLOCK);
         addWriteProtectionOverride(EXPULSION, Source.NON_WS);
         addWriteProtectionOverride(IN_JAM, Source.NON_WS);
@@ -1247,8 +1245,8 @@ public final class GameImpl extends ScoreBoardEventProviderImpl<Game> implements
     }
 
     @Override
-    public Map<String, Object> getJsonState() {
-        return jsonSnapshotter.getState();
+    public Map<String, Object> getJsonState(boolean refresh) {
+        return jsonSnapshotter.getState(refresh);
     }
 
     public String checkNewFilename(String baseName) {

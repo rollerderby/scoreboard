@@ -80,7 +80,7 @@ public interface Game extends ScoreBoardEventProvider {
 
     public String getFilename();
     /** The game as it is written to its JSON file. */
-    public Map<String, Object> getJsonState();
+    public Map<String, Object> getJsonState(boolean refresh);
 
     public void exportDone(boolean success, String failureText);
     public void clearStatsbookError();

@@ -39,6 +39,7 @@ public final class JSONStateSnapshotter implements JSONStateListener {
         jsm.unregister(this);
         unregistered = true;
         state = null;
+        filteredState = null;
     }
 
     @Override
@@ -50,14 +51,19 @@ public final class JSONStateSnapshotter implements JSONStateListener {
         if (writeOnNextUpdate.getAndSet(false)) { writeFile(); }
     }
 
-    public void writeOnNextUpdate() { writeOnNextUpdate.set(true); }
+    public void writeOnNextUpdate() { //
+        writeOnNextUpdate.set(true);
+    }
 
     public synchronized void setFilename(String newName) { filename = newName; }
 
     /** The state as it is written to the file. */
-    public synchronized Map<String, Object> getState() {
+    public synchronized Map<String, Object> getState(boolean refresh) {
         if (unregistered) { return new HashMap<>(); }
-        return state.filter(filters, true);
+        if (refresh || (filteredState.isEmpty() && !state.isEmpty())) { //
+            filteredState = state.filter(filters, true);
+        }
+        return filteredState;
     }
 
     public synchronized void writeFile() {
@@ -75,7 +81,7 @@ public final class JSONStateSnapshotter implements JSONStateListener {
             String json = JSON.std.with(JSON.Feature.PRETTY_PRINT_OUTPUT)
                               .composeString()
                               .startObject()
-                              .putObject("state", getState())
+                              .putObject("state", getState(true))
                               .end()
                               .finish();
             tmp = File.createTempFile(file.getName(), ".tmp", directory);
@@ -106,6 +112,7 @@ public final class JSONStateSnapshotter implements JSONStateListener {
     private String filename;
     private AtomicBoolean writeOnNextUpdate = new AtomicBoolean(false);
     private StateTrie state = new StateTrie();
+    private Map<String, Object> filteredState = new HashMap<>();
     private PathTrie filters = new PathTrie();
 
     private boolean useMetrics;

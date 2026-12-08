@@ -391,23 +391,16 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             synchronized (coreLock) { pg.set(PulledGame.ERROR, "The game has been deleted on this scoreboard."); }
             return;
         }
-        Map<String, Object> state = gameState(gameId, false);
+        Map<String, Object> state = gameState(gameId, false, always);
         if (!state.containsKey("ScoreBoard.Game(" + gameId + ").Id")) { return; } // just loaded, not written out yet
-        // a game loaded from a file in the middle of a jam can have the current trip's points twice, so it is sent
-        // between jams; the tournament server gets the live score from the track's status meanwhile
-        if (!always && Boolean.TRUE.equals(state.get("ScoreBoard.Game(" + gameId + ").InJam"))) { return; }
-        // the clocks alone change all the time - they are sent along with the next other change
-        Map<String, Object> withoutClocks = new HashMap<>();
-        for (Map.Entry<String, Object> e : state.entrySet()) {
-            if (!e.getKey().contains(".Clock(")) { withoutClocks.put(e.getKey(), e.getValue()); }
-        }
-        boolean changed = !withoutClocks.equals(pushed.get(gameId)) || !"".equals(pg.get(PulledGame.ERROR));
-        if (changed || always) {
+        // If the state has not been rewritten since the last push and the last push was succesful, we can skip pushing.
+        // (always == true will force a rewrite of the state and thus a push will happen.)
+        if (state != pushed.get(gameId) || !"".equals(pg.get(PulledGame.ERROR))) {
             try {
                 Map<String, Object> body = new HashMap<>();
                 body.put("state", state);
                 remote.call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK_NAME)), body);
-                pushed.put(gameId, withoutClocks);
+                pushed.put(gameId, state);
                 runInBatch(new Runnable() {
                     @Override
                     public void run() {
@@ -434,10 +427,10 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     }
 
     /** The game as in its JSON file, with withTeams also the prepared teams it was made from. */
-    private Map<String, Object> gameState(String gameId, boolean withTeams) {
+    private Map<String, Object> gameState(String gameId, boolean withTeams, boolean forceRefresh) {
         Game g = scoreBoard.getGame(gameId);
         if (g == null) { return new HashMap<>(); }
-        Map<String, Object> state = g.getJsonState();
+        Map<String, Object> state = g.getJsonState(forceRefresh);
         if (withTeams) {
             Set<String> prefixes = new HashSet<>();
             for (String t : new String[] {Team.ID_1, Team.ID_2}) {
@@ -445,6 +438,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 if (pt != null && !"".equals(pt)) { prefixes.add("ScoreBoard.PreparedTeam(" + pt + ")."); }
             }
             if (!prefixes.isEmpty()) {
+                // create a clone so we don't edit the state stored in JSONStateSnapshotter
+                state = new HashMap<>(state);
                 for (Map.Entry<String, Object> e : scoreBoard.getJsm().getState(true).entrySet()) {
                     for (String p : prefixes) {
                         if (e.getKey().startsWith(p)) { state.put(e.getKey(), e.getValue()); }
@@ -459,7 +454,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     private void replaceGame(String gameId, Map<String, Object> state) {
         ScoreBoardJSONSetter.updateToCurrentVersion(state);
         // put back if the new version can't be loaded, rather than keep half a game
-        Map<String, Object> before = gameState(gameId, false);
+        Map<String, Object> before = gameState(gameId, false, true);
         // no game yet, or one loaded a moment ago that its snapshot hasn't caught up with - nothing to put back
         if (!before.containsKey("ScoreBoard.Game(" + gameId + ").Id")) { before = null; }
         try {
@@ -557,7 +552,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                     }
                 });
             }
-            result.put("state", gameState(gameId, true));
+            result.put("state", gameState(gameId, true, true));
             return result;
         }
         if (tg == null) {
