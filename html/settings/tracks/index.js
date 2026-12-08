@@ -1,4 +1,5 @@
 WS.Register([
+  'ScoreBoard.Version(release)',
   'ScoreBoard.Game(*).Name',
   'ScoreBoard.Game(*).EventInfo',
   'ScoreBoard.CurrentGame.Game',
@@ -68,6 +69,9 @@ function trkTrackOrder(k, v) {
 
 function trkConnection(k) {
   const prefix = k.upTo('Track') + '.';
+  if (isTrue(WS.state[prefix + 'Refused'])) {
+    return 'Refused: a different CRG version';
+  }
   if (isTrue(WS.state[prefix + 'Connected'])) {
     return 'Connected (' + WS.state[prefix + 'RemoteAddr'] + ')';
   }
@@ -100,6 +104,18 @@ function trkScore(k) {
   return (
     WS.state[prefix + 'Team1'] + ' ' + WS.state[prefix + 'Score1'] + ' – ' + WS.state[prefix + 'Score2'] + ' ' + WS.state[prefix + 'Team2']
   );
+}
+
+function trkVersionDiffers(k, v) {
+  return v && v !== WS.state['ScoreBoard.Version(release)'];
+}
+
+function trkServerVersion(k, v) {
+  const own = WS.state['ScoreBoard.Version(release)'];
+  if (!v || v === own) {
+    return '';
+  }
+  return 'The tournament server runs CRG ' + v + ', this scoreboard ' + own + ' - for testing only';
 }
 
 function trkServerConnected(k, v) {

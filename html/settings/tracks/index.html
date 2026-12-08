@@ -17,7 +17,8 @@
             >One scoreboard is the tournament server: the games are prepared there. The scoreboard of each track pulls its games from the
             tournament server and sends them back while they run, so the tournament server always has every game. When a game is over and its
             paperwork checked, the track hands it over, so it can be reviewed and its statsbook made on the tournament server while the track runs the next game.
-            With a single track it can still be useful to keep the preparation of games and the running game on separate scoreboards.</span
+            With a single track it can still be useful to keep the preparation of games and the running game on separate scoreboards.
+            All scoreboards need the same CRG version: the tournament server refuses a track that runs another one.</span
           >
         </div>
       </div>
@@ -41,11 +42,12 @@
         >
           <thead class="sbHeader">
             <tr>
-              <th colspan="8">Tracks</th>
+              <th colspan="9">Tracks</th>
             </tr>
             <tr>
               <th>Track</th>
               <th>Connection</th>
+              <th>Version</th>
               <th class="Name">Game</th>
               <th>Period</th>
               <th>Jam</th>
@@ -55,9 +57,14 @@
             </tr>
           </thead>
           <tbody>
-            <tr sbForeach="Track:: order: resort=Id" sbAttr="order: Id: trkTrackOrder" sbClass="Disconnected: Connected: !">
+            <tr
+              sbForeach="Track:: order: resort=Id"
+              sbAttr="order: Id: trkTrackOrder"
+              sbClass="Disconnected: Connected: ! | Refused: Refused"
+            >
               <td class="TrackNo" sbDisplay="Id"></td>
-              <td class="Connection" sbDisplay="Connected, LastSeen, RemoteAddr: trkConnection"></td>
+              <td class="Connection" sbDisplay="Connected, LastSeen, RemoteAddr, Refused: trkConnection"></td>
+              <td class="Version" sbDisplay="Version" sbClass="Differs: Version: trkVersionDiffers"></td>
               <td class="Name" sbDisplay="GameName"></td>
               <td sbDisplay="Period, PeriodClock: trkPeriod"></td>
               <td sbDisplay="Jam"></td>
@@ -157,6 +164,7 @@
           <span class="Connected" sbDisplay="ServerConnected: trkServerConnected"></span>
           <span class="Contact" sbDisplay="ServerContact: trkContact"></span>
           <span class="Error" sbDisplay="ServerError"></span>
+          <span class="Warning" sbDisplay="ServerVersion: trkServerVersion"></span>
         </div>
         <table class="sbGroup ServerGames">
           <thead class="sbHeader">

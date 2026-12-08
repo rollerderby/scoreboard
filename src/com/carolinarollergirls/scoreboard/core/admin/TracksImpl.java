@@ -42,6 +42,7 @@ import com.carolinarollergirls.scoreboard.event.Value;
 import com.carolinarollergirls.scoreboard.json.ScoreBoardJSONSetter;
 import com.carolinarollergirls.scoreboard.utils.Logger;
 import com.carolinarollergirls.scoreboard.utils.ValWithId;
+import com.carolinarollergirls.scoreboard.utils.Version;
 
 public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implements Tracks {
     public TracksImpl(ScoreBoard parent) {
@@ -54,6 +55,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         addWriteProtectionOverride(TRACK_GAME, Source.NON_WS);
         addWriteProtectionOverride(TRACK, Source.NON_WS);
         addWriteProtectionOverride(SERVER_CONNECTED, Source.NON_WS);
+        addWriteProtectionOverride(SERVER_VERSION, Source.NON_WS);
     }
 
     @Override
@@ -153,7 +155,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 long now = System.currentTimeMillis();
                 try {
                     if (!status.equals(lastStatus) || now - lastStatusSent > 10000) {
-                        remote.call(server, "status", trackParam(track), status);
+                        call(server, "status", trackParam(track), status);
                         lastStatus = status;
                         lastStatusSent = now;
                         statusServer = server;
@@ -179,11 +181,30 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             statusTrack = null;
             lastStatus = null;
             try {
-                remote.call(server, "gone", trackParam(track), new HashMap<>());
+                call(server, "gone", trackParam(track), new HashMap<>());
             } catch (Exception e) { /* it times out on the tournament server then */
             }
         }
     }
+
+    /** A request to the tournament server, which needs to know this scoreboard's version. */
+    private Map<String, Object> call(String server, String action, Map<String, String> params, Map<String, Object> body)
+        throws IOException {
+        Map<String, String> p = new HashMap<>(params);
+        p.put("version", version());
+        return remote.call(server, action, p, body);
+    }
+
+    private String version() { return version != null ? version : Version.get(); }
+
+    /** A tagged release such as v2027.1 or v2027-beta2, not a build from a branch. */
+    private static boolean isRelease(String v) { return v != null && v.matches("v\\d+(\\.\\d+)?(-beta\\d+)?"); }
+
+    /**
+     * Tournament server and track must run the same release: an older one drops what it doesn't know from the games it
+     * pulls and pushes back. A build from a branch on either side is for testing and isn't checked.
+     */
+    private static boolean versionsMatch(String a, String b) { return !isRelease(a) || !isRelease(b) || a.equals(b); }
 
     private Map<String, String> trackParam(String track) {
         Map<String, String> p = new HashMap<>();
@@ -255,7 +276,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 t.set(Track.LAST_SEEN, System.currentTimeMillis());
                 for (Property<?> prop : Track.props) {
                     if (prop instanceof Value && prop != Track.CONNECTED && prop != Track.REMOTE_ADDR &&
-                        prop != Track.LAST_SEEN) {
+                        prop != Track.LAST_SEEN && prop != Track.VERSION && prop != Track.REFUSED) {
                         @SuppressWarnings("unchecked")
                         Value<Object> v = (Value<Object>) prop;
                         Object value = status.get(prop.getJsonName());
@@ -278,7 +299,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
 
     private void refresh(String server) {
         try {
-            Map<String, Object> r = remote.call(server, "games", new HashMap<>(), null);
+            Map<String, Object> r = call(server, "games", new HashMap<>(), null);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> games = (List<Map<String, Object>>) r.get("games");
             runInBatch(new Runnable() {
@@ -303,6 +324,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                     }
                     set(SERVER_ERROR, "", Source.OTHER);
                     set(SERVER_CONTACT, System.currentTimeMillis(), Source.OTHER);
+                    set(SERVER_VERSION, str(r.get("version")), Source.OTHER);
                 }
             });
         } catch (Exception e) {
@@ -340,7 +362,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         }
         if (pg != null) { server = pg.get(PulledGame.SERVER); }
         try {
-            Map<String, Object> r = remote.call(server, "pull", params(gameId, track), new HashMap<>());
+            Map<String, Object> r = call(server, "pull", params(gameId, track), new HashMap<>());
             @SuppressWarnings("unchecked")
             Map<String, Object> state = (Map<String, Object>) r.get("state");
             replaceGame(gameId, state);
@@ -399,7 +421,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             try {
                 Map<String, Object> body = new HashMap<>();
                 body.put("state", state);
-                remote.call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK_NAME)), body);
+                call(pg.get(PulledGame.SERVER), "push", params(gameId, pg.get(PulledGame.TRACK_NAME)), body);
                 pushed.put(gameId, state);
                 runInBatch(new Runnable() {
                     @Override
@@ -418,8 +440,8 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
 
     private void handOver(PulledGame pg) {
         try {
-            remote.call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK_NAME)),
-                        new HashMap<>());
+            call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK_NAME)),
+                 new HashMap<>());
             synchronized (coreLock) { pg.set(PulledGame.HANDED_OVER, System.currentTimeMillis()); }
         } catch (Exception e) {
             synchronized (coreLock) { pg.set(PulledGame.ERROR, message(e)); }
@@ -492,7 +514,23 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         if (!Boolean.parseBoolean(setting(SETTING_TOURNAMENT_SERVER))) {
             throw new TracksException(403, "This scoreboard is not set up as tournament server (see its Tracks page).");
         }
+        String trackVersion = params.get("version");
+        String track = params.get("track");
+        boolean refused = !versionsMatch(trackVersion, version());
+        if ("status".equals(action) && track != null && !track.isEmpty()) {
+            synchronized (coreLock) {
+                Track t = getOrCreate(TRACK, track);
+                t.set(Track.VERSION, trackVersion == null ? "" : trackVersion);
+                t.set(Track.REFUSED, refused);
+            }
+        }
+        if (refused) {
+            throw new TracksException(409, "The tournament server runs CRG " + version() + ", this track " +
+                                               trackVersion +
+                                               ". Install the same version on both, or games can lose data.");
+        }
         Map<String, Object> result = new HashMap<>();
+        result.put("version", version());
         if ("games".equals(action)) {
             List<Map<String, Object>> games = new ArrayList<>();
             synchronized (coreLock) {
@@ -515,7 +553,6 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
             return result;
         }
 
-        String track = params.get("track");
         if ("status".equals(action) || "gone".equals(action)) {
             if (track == null || track.isEmpty() || body == null) { throw new TracksException(400, "track needed"); }
             if ("status".equals(action)) {
@@ -768,11 +805,13 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
         private CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
     }
 
-    public void setRemote(Remote r) { remote = r; } // for unit tests
+    public void setRemote(Remote r) { remote = r; }   // for unit tests
+    public void setVersion(String v) { version = v; } // for unit tests
 
     private Remote remote = new HttpRemote();
     private ScheduledExecutorService executor;
-    // what the tournament server has of each game, without the clocks
+    private String version;
+    // the written state of each game as last pushed
     private Map<String, Map<String, Object>> pushed = new HashMap<>();
     // on a track: the last status sent, and where to
     private final Object statusLock = new Object();

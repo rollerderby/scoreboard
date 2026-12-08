@@ -18,3 +18,6 @@
 #Tracks tr.Disconnected { color: #888; }
 #Tracks tr.Disconnected .Connection { color: #b00; font-weight: bold; }
 #Tracks .Setup .Connected { font-weight: bold; }
+#Tracks tr.Refused .Connection { color: #b00; font-weight: bold; }
+#Tracks .Version.Differs { color: #b00; font-weight: bold; }
+#Tracks .Setup .Warning { color: #b00; }

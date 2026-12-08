@@ -39,6 +39,8 @@ public interface Tracks extends ScoreBoardEventProvider {
     public static final Value<Long> SERVER_CONTACT = new Value<>(Long.class, "ServerContact", 0L, props);
     /** On a track: whether its WebSocket to the tournament server is open. */
     public static final Value<Boolean> SERVER_CONNECTED = new Value<>(Boolean.class, "ServerConnected", false, props);
+    /** On a track: the tournament server's CRG version, as it last answered. */
+    public static final Value<String> SERVER_VERSION = new Value<>(String.class, "ServerVersion", "", props);
 
     public static final Child<ServerGame> SERVER_GAME = new Child<>(ServerGame.class, "ServerGame", props);
     public static final Child<PulledGame> PULLED_GAME = new Child<>(PulledGame.class, "PulledGame", props);
@@ -111,6 +113,9 @@ public interface Tracks extends ScoreBoardEventProvider {
         public static final Value<Boolean> CONNECTED = new Value<>(Boolean.class, "Connected", false, props);
         public static final Value<String> REMOTE_ADDR = new Value<>(String.class, "RemoteAddr", "", props);
         public static final Value<Long> LAST_SEEN = new Value<>(Long.class, "LastSeen", 0L, props);
+        /** The track's CRG version, and whether it is refused for being a different release. */
+        public static final Value<String> VERSION = new Value<>(String.class, "Version", "", props);
+        public static final Value<Boolean> REFUSED = new Value<>(Boolean.class, "Refused", false, props);
         public static final Value<String> GAME = new Value<>(String.class, "Game", "", props);
         public static final Value<String> GAME_NAME = new Value<>(String.class, "GameName", "", props);
         public static final Value<String> GAME_STATE = new Value<>(String.class, "GameState", "", props);

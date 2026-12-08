@@ -480,4 +480,54 @@ public class TracksImplTests {
             assertTrue(server.getGame("g1").getTeam(Team.ID_1).getSkater("s1").isPenaltyBox());
         }
     }
+
+    @Test
+    public void testVersionCheck() {
+        ((TracksImpl) server.getTracks()).setVersion("v2027.2");
+
+        // the same release
+        ((TracksImpl) track2.getTracks()).setVersion("v2027.2");
+        Game g = pullOn(track2);
+        assertNotNull(g);
+        assertEquals("v2027.2", track2.getTracks().get(Tracks.SERVER_VERSION));
+        ((TracksImpl) track2.getTracks()).sendStatus();
+        Track t2 = server.getTracks().get(Tracks.TRACK, "2");
+        assertEquals("v2027.2", t2.get(Track.VERSION));
+        assertFalse(t2.get(Track.REFUSED));
+        assertTrue(t2.get(Track.CONNECTED));
+
+        // an older or a newer release is refused
+        for (String v : new String[] {"v2027.1", "v2027.3", "v2026-beta1"}) {
+            ScoreBoardImpl other = newScoreBoard();
+            other.getSettings().set(Tracks.SETTING_SERVER, "tournament");
+            other.getSettings().set(Tracks.SETTING_TRACK, "4");
+            ((TracksImpl) other.getTracks()).setVersion(v);
+            tick(other);
+            assertEquals("The tournament server runs CRG v2027.2, this track " + v +
+                             ". Install the same version on both, or games can lose data.",
+                         other.getTracks().get(Tracks.SERVER_ERROR));
+            assertEquals(0, other.getTracks().numberOf(Tracks.SERVER_GAME));
+            ((TracksImpl) other.getTracks()).sendStatus();
+            assertFalse(other.getTracks().get(Tracks.SERVER_CONNECTED));
+            Track t4 = server.getTracks().get(Tracks.TRACK, "4");
+            assertEquals(v, t4.get(Track.VERSION));
+            assertTrue(t4.get(Track.REFUSED));
+            assertFalse(t4.get(Track.CONNECTED));
+        }
+
+        // a build from a branch on either side isn't checked
+        ((TracksImpl) track3.getTracks()).setVersion("v2027.1-12-gabcdef0-20261208120000");
+        tick(track3);
+        assertEquals("", track3.getTracks().get(Tracks.SERVER_ERROR));
+        assertEquals("v2027.2", track3.getTracks().get(Tracks.SERVER_VERSION));
+
+        // the tournament server updated during the tournament: track 2 can't push any more
+        ((TracksImpl) server.getTracks()).setVersion("v2027.3");
+        startJam(g);
+        advance(10000);
+        stopJamTO(g);
+        tick(track2);
+        assertTrue(track2.getTracks().get(Tracks.PULLED_GAME, "g1").get(PulledGame.ERROR).contains("v2027.3"));
+        assertEquals(Game.State.PREPARED, server.getGame("g1").get(Game.STATE));
+    }
 }
