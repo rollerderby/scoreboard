@@ -955,10 +955,12 @@ public final class TeamImpl extends ScoreBoardEventProviderImpl<Team> implements
             public void scoreBoardChange(ScoreBoardEvent<?> event) {
                 PreparedSkater ps = (PreparedSkater) event.getValue();
                 if (!event.isRemove()) {
-                    if (nextSkaterId != null) {
-                        add(SKATER, new SkaterImpl(TeamImpl.this, ps, nextSkaterId));
-                        nextSkaterId = null;
+                    if (!get(PREPARED_TEAM_CONNECTED)) { return; }
+                    for (Skater s : getAll(SKATER)) {
+                        if (ps == s.get(Skater.PREPARED_SKATER)) { return; }
                     }
+                    add(SKATER, new SkaterImpl(TeamImpl.this, ps, nextSkaterId));
+                    nextSkaterId = null;
                 } else {
                     for (Skater s : getAll(SKATER)) {
                         if (ps == s.get(Skater.PREPARED_SKATER)) {

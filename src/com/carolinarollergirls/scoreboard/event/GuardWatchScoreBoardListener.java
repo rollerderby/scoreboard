@@ -26,7 +26,7 @@ public class GuardWatchScoreBoardListener extends ConditionalScoreBoardListener<
             public void scoreBoardChange(ScoreBoardEvent<?> event) {
                 ScoreBoardEventProvider sourceElement = sourceGetter.get();
                 if ((Boolean) event.getValue() && sourceElement != null) {
-                    targetElement.removeAll(targetProperty);
+                    targetElement.removeAll(targetProperty, Source.COPY);
                     for (T element : sourceElement.getAll(sourceProperty)) {
                         targetElement.add(targetProperty, element, Source.COPY);
                     }

@@ -16,6 +16,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Fielding;
 import com.carolinarollergirls.scoreboard.core.interfaces.FloorPosition;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.PreparedTeam;
 import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets;
 import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets.Ruleset;
@@ -659,5 +660,52 @@ public class TeamImplTests {
         assertEquals(skater1, team.getPosition(FloorPosition.JAMMER).getSkater());
         assertEquals(team.getPosition(FloorPosition.JAMMER), skater1.getPosition());
         assertEquals(Role.JAMMER, skater1.getRole());
+    }
+
+    @Test
+    public void testNewGameFromStoredTeamsHasSkaters() {
+        PreparedTeam a = sb.getOrCreate(ScoreBoard.PREPARED_TEAM, "a");
+        a.getOrCreate(PreparedTeam.SKATER, "a1").set(Skater.NAME, "A One");
+        a.getOrCreate(PreparedTeam.SKATER, "a2").set(Skater.NAME, "A Two");
+        PreparedTeam b = sb.getOrCreate(ScoreBoard.PREPARED_TEAM, "b");
+        b.getOrCreate(PreparedTeam.SKATER, "b1").set(Skater.NAME, "B One");
+        Game g2 = new GameImpl(sb, a, b, sb.getRulesets().get(Rulesets.DEFAULT));
+        sb.add(ScoreBoard.GAME, g2);
+        assertEquals(2, g2.getTeam(Team.ID_1).getAll(Team.SKATER).size());
+        assertEquals(1, g2.getTeam(Team.ID_2).getAll(Team.SKATER).size());
+    }
+
+    @Test
+    public void testSkaterAddedToStoredTeamAppearsInSyncedGame() {
+        PreparedTeam pt = sb.getOrCreate(ScoreBoard.PREPARED_TEAM, "pt");
+        pt.getOrCreate(PreparedTeam.SKATER, "p1").set(Skater.NAME, "One");
+        team.loadPreparedTeam(pt);
+        assertEquals(1, team.getAll(Team.SKATER).size());
+
+        pt.getOrCreate(PreparedTeam.SKATER, "p2").set(Skater.NAME, "Two");
+        assertEquals(2, team.getAll(Team.SKATER).size());
+
+        // added on the game side - one skater on each side, not two
+        team.getOrCreate(Team.SKATER, "s3").set(Skater.NAME, "Three");
+        assertEquals(3, team.getAll(Team.SKATER).size());
+        assertEquals(3, pt.getAll(PreparedTeam.SKATER).size());
+
+        team.set(Team.PREPARED_TEAM_CONNECTED, false);
+        pt.getOrCreate(PreparedTeam.SKATER, "p4").set(Skater.NAME, "Four");
+        assertEquals(3, team.getAll(Team.SKATER).size());
+    }
+
+    @Test
+    public void testSyncOnKeepsStoredAlternateNames() {
+        String sbId = Team.AlternateNameId.SCOREBOARD.toString();
+        PreparedTeam pt = sb.getOrCreate(ScoreBoard.PREPARED_TEAM, "pt");
+        pt.add(Team.ALTERNATE_NAME, new ValWithId(sbId, "Stored"));
+        team.loadPreparedTeam(pt);
+        team.set(Team.PREPARED_TEAM_CONNECTED, false);
+        team.add(Team.ALTERNATE_NAME, new ValWithId(sbId, "Game"));
+
+        team.set(Team.PREPARED_TEAM_CONNECTED, true);
+        assertEquals("Stored", pt.get(Team.ALTERNATE_NAME, sbId).getValue());
+        assertEquals("Stored", team.get(Team.ALTERNATE_NAME, sbId).getValue());
     }
 }
