@@ -87,7 +87,7 @@ public class JSONStateManager {
     public Map<String, Object> getState() { return state.getAll(false); }
 
     /** Wait for all pending updates to be sent out. This is intended for unit tests. */
-    protected void waitForSent() {
+    public void waitForSent() {
         while (pending.get() > 0) {
             try {
                 Thread.sleep(1);

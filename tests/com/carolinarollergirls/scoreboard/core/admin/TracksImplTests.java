@@ -124,8 +124,14 @@ public class TracksImplTests {
 
     private void advance(long time_ms) { ScoreBoardClock.getInstance().advance(time_ms); }
 
+    // the game's JSON state is updated asynchronously - let it catch up as it would between ticks
+    private void tick(ScoreBoardImpl sb) {
+        sb.getJsm().waitForSent();
+        sb.getTracks().tick();
+    }
+
     private Game pullOn(ScoreBoardImpl track) {
-        track.getTracks().tick();
+        tick(track);
         ServerGame sg = track.getTracks().get(Tracks.SERVER_GAME, "g1");
         assertNotNull(sg);
         sg.execute(ServerGame.PULL);
@@ -139,14 +145,14 @@ public class TracksImplTests {
             server.getTracks().handle("games", new HashMap<>(), null, "192.168.1.12");
             fail();
         } catch (TracksException e) { assertEquals(403, e.getStatus()); }
-        track2.getTracks().tick();
+        tick(track2);
         assertTrue(track2.getTracks().get(Tracks.SERVER_ERROR).contains("not set up as tournament server"));
         assertEquals(0, track2.getTracks().numberOf(Tracks.SERVER_GAME));
     }
 
     @Test
     public void testGameList() {
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals("", track2.getTracks().get(Tracks.SERVER_ERROR));
         ServerGame sg = track2.getTracks().get(Tracks.SERVER_GAME, "g1");
         assertEquals("7", sg.get(ServerGame.GAME_NO));
@@ -158,7 +164,7 @@ public class TracksImplTests {
         assertEquals(2, track2.getTracks().numberOf(Tracks.SERVER_GAME));
 
         server.remove(ScoreBoard.GAME, game);
-        track2.getTracks().tick();
+        tick(track2);
         assertNull(track2.getTracks().get(Tracks.SERVER_GAME, "g1"));
     }
 
@@ -184,11 +190,11 @@ public class TracksImplTests {
         g.startJam();
         advance(30000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 4);
-        track2.getTracks().tick(); // sends state from start of jam
+        tick(track2); // sends state from start of jam
         assertEquals(0, server.getGame("g1").getTeam(Team.ID_1).getScore());
         g.stopJamTO();
         advance(1000);
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals("", pg.get(PulledGame.ERROR));
         assertNotEquals(0L, (long) pg.get(PulledGame.PUSHED));
         Game copy = server.getGame("g1");
@@ -201,25 +207,25 @@ public class TracksImplTests {
         // nothing changed: no push
         long pushed = pg.get(PulledGame.PUSHED);
         advance(1000);
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals(pushed, (long) pg.get(PulledGame.PUSHED));
 
         // another jam, pushed again - replacing, not adding to, the copy
         g.startJam();
         advance(20000);
         g.getTeam(Team.ID_2).set(Team.TRIP_SCORE, 3);
-        track2.getTracks().tick(); // not sent during a jam
+        tick(track2); // not sent during a jam
         assertEquals(0, server.getGame("g1").getTeam(Team.ID_2).getScore());
         assertFalse(server.getGame("g1").isInJam());
         g.stopJamTO();
-        track2.getTracks().tick();
+        tick(track2);
         copy = server.getGame("g1");
         assertEquals(4, copy.getTeam(Team.ID_1).getScore());
         assertEquals(3, copy.getTeam(Team.ID_2).getScore());
         assertEquals(2, copy.getCurrentPeriod().numberOf(Period.JAM));
 
         // the list shows where it runs
-        track3.getTracks().tick();
+        tick(track3);
         assertEquals("2", track3.getTracks().get(Tracks.SERVER_GAME, "g1").get(ServerGame.RUNS_ON));
     }
 
@@ -233,7 +239,7 @@ public class TracksImplTests {
         server.getTracks().get(Tracks.TRACK_GAME, "g1").execute(TrackGame.RELEASE);
         assertNotNull(pullOn(track3));
         assertEquals("3", server.getTracks().get(Tracks.TRACK_GAME, "g1").get(TrackGame.TRACK_NAME));
-        track2.getTracks().tick();
+        tick(track2);
         assertTrue(track2.getTracks().get(Tracks.PULLED_GAME, "g1").get(PulledGame.ERROR).contains("track 3"));
     }
 
@@ -246,13 +252,13 @@ public class TracksImplTests {
         advance(10000);
         g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, 2);
         g.stopJamTO();
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals("Connection refused", pg.get(PulledGame.ERROR));
         assertEquals("Connection refused", track2.getTracks().get(Tracks.SERVER_ERROR));
         assertEquals(0, server.getGame("g1").getTeam(Team.ID_1).getScore());
 
         serverReachable = true;
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals("", pg.get(PulledGame.ERROR));
         assertEquals(2, server.getGame("g1").getTeam(Team.ID_1).getScore());
     }
@@ -272,7 +278,7 @@ public class TracksImplTests {
         assertEquals(Game.State.FINISHED, g.get(Game.STATE));
 
         // a finished game stays on the track while the NSOs check their paperwork
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
         assertNull(track2.getTracks().readOnlyReason("ScoreBoard.Game(g1).Team(1).TeamName"));
 
@@ -299,7 +305,7 @@ public class TracksImplTests {
         assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
         assertNull(track2.getTracks().readOnlyReason("ScoreBoard.Game(g1).Team(1).TeamName"));
         assertNotNull(server.getTracks().readOnlyReason("ScoreBoard.Game(g1).Team(1).TeamName"));
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
 
         // and handed over again
@@ -389,7 +395,7 @@ public class TracksImplTests {
 
         // no word from the track for a while
         t.set(Track.LAST_SEEN, System.currentTimeMillis() - 31000);
-        server.getTracks().tick();
+        tick(server);
         assertFalse(t.get(Track.CONNECTED));
         ((TracksImpl) track2.getTracks()).sendStatus();
         assertFalse(t.get(Track.CONNECTED)); // nothing new to send yet
@@ -454,7 +460,7 @@ public class TracksImplTests {
         advance(10000);
         g.stopJamTO();
         // still in the box in the next jam
-        track2.getTracks().tick();
+        tick(track2);
         assertEquals("", track2.getTracks().get(Tracks.PULLED_GAME, "g1").get(PulledGame.ERROR));
 
         // the keys of a push come in any order
