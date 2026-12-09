@@ -341,6 +341,35 @@ public class TracksImplTests {
     }
 
     @Test
+    public void testHandOverWhileServerUnreachable() {
+        Game g = pullOn(track2);
+        PulledGame pg = track2.getTracks().get(Tracks.PULLED_GAME, "g1");
+        startJam(g);
+        advance(10000);
+        stopJamTO(g);
+
+        // the tournament server can't be reached when the operator presses Hand Over
+        serverReachable = false;
+        pg.execute(PulledGame.HAND_OVER);
+        assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
+        assertEquals("Not handed over: Connection refused", pg.get(PulledGame.HAND_OVER_ERROR));
+        assertNull(track2.getTracks().readOnlyReason("ScoreBoard.Game(g1).Team(1).TeamName"));
+
+        // back again: the game is sent as usual, but the operator still has to hand it over
+        serverReachable = true;
+        tick(track2);
+        assertEquals("", pg.get(PulledGame.ERROR));
+        assertEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
+        assertEquals("Not handed over: Connection refused", pg.get(PulledGame.HAND_OVER_ERROR));
+
+        // pressed again
+        pg.execute(PulledGame.HAND_OVER);
+        assertNotEquals(0L, (long) pg.get(PulledGame.HANDED_OVER));
+        assertEquals("", pg.get(PulledGame.HAND_OVER_ERROR));
+        assertNotEquals(0L, (long) server.getTracks().get(Tracks.TRACK_GAME, "g1").get(TrackGame.HANDED_OVER));
+    }
+
+    @Test
     public void testPullAgainKeepsTracksVersion() {
         Game g = pullOn(track2);
         g.getTeam(Team.ID_1).set(Team.TEAM_NAME, "Home on track");

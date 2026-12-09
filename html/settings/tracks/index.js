@@ -148,9 +148,14 @@ function trkServerGameStatus(k, v) {
   return WS.state[prefix + 'State'];
 }
 
+function trkHasError(k) {
+  const prefix = k.upTo('PulledGame') + '.';
+  return !!(WS.state[prefix + 'Error'] || WS.state[prefix + 'HandOverError']);
+}
+
 function trkPushStatus(k) {
   const prefix = k.upTo('PulledGame') + '.';
-  const error = WS.state[prefix + 'Error'];
+  const error = WS.state[prefix + 'HandOverError'] || WS.state[prefix + 'Error'];
   const handedOver = WS.state[prefix + 'HandedOver'];
   const pushed = WS.state[prefix + 'Pushed'];
   if (handedOver && handedOver !== '0') {

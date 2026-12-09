@@ -213,11 +213,11 @@
             <tr
               sbForeach="PulledGame:: pulled: resort=Pulled"
               sbAttr="pulled: Pulled"
-              sbClass="HasError: Error: !== '' | HandedOver: HandedOver: > 0"
+              sbClass="HasError: Error, HandOverError: trkHasError | HandedOver: HandedOver: > 0"
             >
               <td class="Name" sbDisplay="Name"></td>
               <td sbDisplay="Pulled: trkTime"></td>
-              <td class="Status" sbDisplay="Error, Pushed, HandedOver: trkPushStatus"></td>
+              <td class="Status" sbDisplay="Error, Pushed, HandedOver, HandOverError: trkPushStatus"></td>
               <td class="Buttons">
                 <button sbClass="sbHide: HandedOver: > 0" sbSet="Push">Send Now</button>
                 <button sbClass="sbHide: HandedOver: > 0" sbCall="trkHandOver">Hand Over</button>

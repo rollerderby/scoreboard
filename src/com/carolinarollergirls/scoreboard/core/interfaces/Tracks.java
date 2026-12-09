@@ -82,7 +82,8 @@ public interface Tracks extends ScoreBoardEventProvider {
         public static final Value<Long> PUSHED = new Value<>(Long.class, "Pushed", 0L, props);
         public static final Value<String> ERROR = new Value<>(String.class, "Error", "", props);
         public static final Value<Long> HANDED_OVER = new Value<>(Long.class, "HandedOver", 0L, props);
-        /** Taken back after a handover: it isn't handed over again by itself. */
+        /** Why the last Hand Over failed, until a Hand Over works: a later push doesn't clear it. */
+        public static final Value<String> HAND_OVER_ERROR = new Value<>(String.class, "HandOverError", "", props);
 
         public static final Command PUSH = new Command("Push", props);
         public static final Command HAND_OVER = new Command("HandOver", props);

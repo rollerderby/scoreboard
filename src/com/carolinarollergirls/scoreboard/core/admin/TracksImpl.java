@@ -376,6 +376,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                     p.set(PulledGame.TRACK_NAME, track);
                     p.set(PulledGame.PULLED, System.currentTimeMillis());
                     p.set(PulledGame.HANDED_OVER, 0L);
+                    p.set(PulledGame.HAND_OVER_ERROR, "");
                     p.set(PulledGame.ERROR, "");
                     p.set(PulledGame.NAME, scoreBoard.getGame(gameId).get(Game.NAME));
                     set(SERVER_ERROR, "", Source.OTHER);
@@ -440,13 +441,28 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
     }
 
     private void handOver(PulledGame pg) {
-        try {
-            call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK_NAME)),
-                 new HashMap<>());
-            synchronized (coreLock) { pg.set(PulledGame.HANDED_OVER, System.currentTimeMillis()); }
-        } catch (Exception e) {
-            synchronized (coreLock) { pg.set(PulledGame.ERROR, message(e)); }
+        push(pg, true);
+        if (pg.get(PulledGame.HANDED_OVER) != 0L) { return; }
+        String error = pg.get(PulledGame.ERROR);
+        if ("".equals(error)) {
+            try {
+                call(pg.get(PulledGame.SERVER), "handover", params(pg.getId(), pg.get(PulledGame.TRACK_NAME)),
+                     new HashMap<>());
+                runInBatch(new Runnable() {
+                    @Override
+                    public void run() {
+                        pg.set(PulledGame.HANDED_OVER, System.currentTimeMillis());
+                        pg.set(PulledGame.HAND_OVER_ERROR, "");
+                    }
+                });
+                return;
+            } catch (Exception e) {
+                error = message(e);
+                synchronized (coreLock) { pg.set(PulledGame.ERROR, error); }
+            }
         }
+        // stays until a Hand Over works, so the operator knows to press it again
+        synchronized (coreLock) { pg.set(PulledGame.HAND_OVER_ERROR, "Not handed over: " + error); }
     }
 
     /** The game as in its JSON file, with withTeams also the prepared teams it was made from. */
@@ -708,8 +724,7 @@ public final class TracksImpl extends ScoreBoardEventProviderImpl<Tracks> implem
                 later(new Runnable() {
                     @Override
                     public void run() {
-                        push(pg, true);
-                        if (pg.get(HANDED_OVER) == 0L && "".equals(pg.get(ERROR))) { handOver(pg); }
+                        handOver(pg);
                     }
                 });
             } else if (prop == TAKE_BACK) {
