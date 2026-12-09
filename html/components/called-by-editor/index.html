@@ -3,15 +3,33 @@
   class="sbGroup sbStack OfficialPosition"
   sbContext="^^^"
   sbForeach="OfficialPosition:IPRR,IPRF,JR1,JR2,OPRF,OPRM,OPRR,PLT1,PLT2,PBM: only"
+  sbAttr="data-position-id: Id"
   sbClass="HasOfficial: CurrentOfficial: sbIsNotEmpty | sbActive: p.CallingPosition, p.CallingOfficial: cbeIsDefaultOfficialPositionActive"
   sbCall="cbeToggleDefaultOfficialPosition"
+  sbPrefix="o:[*]"
 >
   <span sbDisplay="Name"></span>
   <span class="OnNoEdit" sbDisplay="CurrentOfficialName"></span>
-  <select class="OnEdit" sbControl="CurrentOfficial">
+  <select class="OnEdit" sbCall="cbeReassignPosition">
     <option value=""></option>
-    <option sbContext="^" sbForeach="Ref" sbAttr="value: Id" sbDisplay="Name" sbClass="Filter: CurrentPosition: sbIsNotEmpty"></option>
-    <option sbContext="^" sbForeach="Nso" sbAttr="value: Id" sbDisplay="Name" sbClass="Filter: CurrentPosition: sbIsNotEmpty"></option>
+    <option
+      sbContext="^"
+      sbForeach="Ref"
+      sbAttr="value: Id"
+      sbDisplay="Name"
+      sbClass="Filter: CurrentPosition: sbIsNotEmpty"
+      sbProp="selected: o.CurrentOfficial: cbeIsOfficialAssignedToDefaultPosition"
+    >
+    </option>
+    <option
+      sbContext="^"
+      sbForeach="Nso"
+      sbAttr="value: Id"
+      sbDisplay="Name"
+      sbClass="Filter: CurrentPosition: sbIsNotEmpty"
+      sbProp="selected: o.CurrentOfficial: cbeIsOfficialAssignedToDefaultPosition"
+    >
+    </option>
   </select>
 </div>
 <div class="sbGroup sbStack OfficialPosition" sbClass="sbActive:p.CallingPosition, p.CallingOfficial: cbeIsOtherOfficialPositionActive" sbContext="^^^" sbCall="cbeClearOtherOfficialPosition">

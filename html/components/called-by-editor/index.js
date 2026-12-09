@@ -1,4 +1,13 @@
-const DEFAULT_CALLED_BY_POSITIONS = ["IPRF", "IPRR", "JR1", "JR2", "OPRF", "OPRM", "OPRR", "PLT1", "PLT2", "PBM"]
+const DEFAULT_CALLED_BY_POSITIONS = ["IPRF", "IPRR", "JR1", "JR2", "OPRF", "OPRM", "OPRR", "PLT1", "PLT2", "PBM"];
+
+(function () {
+  const gameId = _windowFunctions.getParam('game');
+  if (!gameId) {
+    return;
+  }
+  const prefix = 'ScoreBoard.Game(' + gameId + ').';
+  WS.Register([prefix + 'Ref(*).P1Team', prefix + 'Ref(*).Swap', prefix + 'OfficialPosition(*).Team']);
+})();
 
 function cbeToggleReassign(k, v, elem) {
   // toggles the ability to edit the officials assigned to the positions of the default positions
@@ -16,16 +25,26 @@ function _getPositionShortNameFromPositionID(officialPositionID) {
   return officialPositionID ? officialPositionID.split('_').pop() : '';
 }
 
-function _getOfficialIDFromOfficialPositionShortName(game, positionShortName) {
+function _getOfficialIDFromOfficialPositionShortName(k, positionShortName) {
   // looks up the ID of the Official currently assigned to the OfficialPosition
-  return WS.state['ScoreBoard.Game(' + game + ').OfficialPosition(' + positionShortName + ').CurrentOfficial'] || null;
+  return WS.state[k.upTo('Game') + '.OfficialPosition(' + positionShortName + ').CurrentOfficial'] || null;
 }
 
-function _callingOfficialIsAssignedToCallingPosition (game, penaltyStatePath) {
+function _getOfficialType (k, officialId) {
+  // finds which collection, Ref or Nso, the Official is stored in
+  return officialId ? (WS.state[k.upTo('Game') + '.Nso(' + officialId + ').Name'] !== undefined ? 'Nso' : 'Ref') : null;
+}
+
+function _getOfficialStatePath(k, officialId) {
+  // finds the state path to the stored Official
+  return officialId ? (k.upTo('Game') + '.' + _getOfficialType(k, officialId) + '(' + officialId + ')') : null;
+}
+
+function _callingOfficialIsAssignedToCallingPosition (k, penaltyStatePath) {
   const callingPositionID = WS.state[penaltyStatePath + '.CallingPosition']
   const callingOfficialID = WS.state[penaltyStatePath + '.CallingOfficial']
   const callingPositionShortName = _getPositionShortNameFromPositionID(callingPositionID)
-  const officialAssignedToPositionID = _getOfficialIDFromOfficialPositionShortName(game, callingPositionShortName) || null
+  const officialAssignedToPositionID = _getOfficialIDFromOfficialPositionShortName(k, callingPositionShortName) || null
   return Boolean(callingPositionID) && officialAssignedToPositionID == callingOfficialID
 }
 
@@ -48,7 +67,7 @@ function cbeGetCallingPositionName(k) {
 
 function cbeGetCallingOfficialName(k) {
   const callingOfficialID = WS.state[k.upTo('Penalty') + '.CallingOfficial']
-  return WS.state[k.upTo('Game') + '.Nso(' + callingOfficialID + ').Name'] || WS.state[k.upTo('Game') + '.Ref(' + callingOfficialID + ').Name']
+  return WS.state[k.upTo('Game') + '.' + _getOfficialType(k, callingOfficialID) + '(' + callingOfficialID + ').Name']
 }
 
 function cbeToCalledByDisplay(k) {
@@ -62,6 +81,30 @@ function cbeToCalledByDisplay(k) {
   return callingPositionName || callingOfficialName || '';
 }
 
+function _getRole(shortName) {
+  // transforms the OfficialPosition short name back to the Official role name
+  if (shortName == 'IPRR') {
+    return "Head Referee"
+  }
+  if (shortName == 'IPRF') {
+    return "Inside Pack Referee"
+  }
+
+  if (shortName.startsWith("JR")) {
+    return "Jammer Referee"
+  }
+
+  if (shortName.startsWith("OPR")) {
+    return "Outside Pack Referee"
+  }
+
+  if (shortName.startsWith("PLT")) {
+    return "Penalty Lineup Tracker"
+  }
+
+  return "Penalty Box Manager"
+}
+
 //###################################################################
 // Default OfficialPositions 
 //###################################################################
@@ -72,12 +115,12 @@ function cbeIsDefaultOfficialPositionActive (k, v, elem) {
   const penaltyStatePath = _getPenaltyStatePath(elem);
 
   const divPositionShortName = elem.attr('OfficialPosition');
-  const divPositionID = k.Game + '_' + divPositionShortName;
+  const divPositionID = elem.attr('data-position-id');
   const divPositionIsDefaultPosition = DEFAULT_CALLED_BY_POSITIONS.includes(divPositionShortName)
   
   const divIDMatchesCallingPositionID = divPositionID == WS.state[penaltyStatePath + '.CallingPosition']
 
-  return divPositionIsDefaultPosition && divIDMatchesCallingPositionID && _callingOfficialIsAssignedToCallingPosition(k.Game, penaltyStatePath)
+  return divPositionIsDefaultPosition && divIDMatchesCallingPositionID && _callingOfficialIsAssignedToCallingPosition(k, penaltyStatePath)
 }
 
 function cbeToggleDefaultOfficialPosition(k, v, elem, event) {
@@ -96,12 +139,47 @@ function cbeToggleDefaultOfficialPosition(k, v, elem, event) {
     _assignCaller(penaltyStatePath, null, null);
   } else {
     const positionShortName = elem.attr('OfficialPosition');
-    const callingPositionID = k.Game + '_' + positionShortName;
-    const callingOfficialID = _getOfficialIDFromOfficialPositionShortName(k.Game, positionShortName);
+    const callingPositionID = elem.attr('data-position-id');
+    const callingOfficialID = _getOfficialIDFromOfficialPositionShortName(k, positionShortName);
     _assignCaller(penaltyStatePath, callingPositionID, callingOfficialID);
   }
 
   _closeDialogOnCallerSelection(k, v, elem, event);
+}
+
+function cbeReassignPosition (k, incomingOfficialId, elem) {
+  const officialPositionElem = elem.closest('.OfficialPosition')
+  const positionId = officialPositionElem.attr('data-position-id')
+  const positionShortName = officialPositionElem.attr('OfficialPosition');
+  const currentOfficialId = _getOfficialIDFromOfficialPositionShortName(k, positionShortName);
+
+  var swap = positionShortName.startsWith("JR")
+
+  var teamId = WS.state[k.upTo('Game') + '.OfficialPosition(' + positionShortName + ').Team']
+  if (teamId && swap && WS.state[k.upTo('Game') + '.CurrentPeriodNumber'] == 2) {
+    teamId = teamId.slice(0, -1) + (teamId.endsWith('_1') ? '2' : '1')
+  }
+
+  if (currentOfficialId != null) {
+    const currentOfficialStatePath = _getOfficialStatePath(k, currentOfficialId)
+
+    swap = WS.state[currentOfficialStatePath + ".Swap"]
+    teamId = WS.state[currentOfficialStatePath + ".P1Team"]
+
+    WS.Set(currentOfficialStatePath + ".Role", "")
+  }
+  
+  if (incomingOfficialId) {
+    const incomingOfficialStatePath = _getOfficialStatePath(k, incomingOfficialId)
+    WS.Set(incomingOfficialStatePath + ".Role", _getRole(positionShortName))
+    WS.Set(incomingOfficialStatePath + ".P1Team", teamId)
+    WS.Set(incomingOfficialStatePath + ".Swap", swap)
+    WS.Set(incomingOfficialStatePath + ".CurrentPosition", positionId)
+  }
+}
+
+function cbeIsOfficialAssignedToDefaultPosition(k, v, elem) {
+  return elem.attr('value') == _getOfficialIDFromOfficialPositionShortName(k, elem.closest('.OfficialPosition').attr('OfficialPosition'))
 }
 
 //###################################################################
@@ -112,15 +190,15 @@ function cbeIsOtherOfficialPositionActive (k, v, elem) {
   //  the CallingPosition is not one of the default positions, and 
   //  the CallingOfficial matches the CallingPosition.CurrentOfficial
   const penaltyStatePath = _getPenaltyStatePath(elem);
-  const callingPositionIsDefaultPosition = DEFAULT_CALLED_BY_POSITIONS.includes(_getPositionShortNameFromPositionID(  WS.state[penaltyStatePath + '.CallingPosition']))
-    return !callingPositionIsDefaultPosition && _callingOfficialIsAssignedToCallingPosition(k.Game, penaltyStatePath)
+  const callingPositionIsDefaultPosition = DEFAULT_CALLED_BY_POSITIONS.includes(_getPositionShortNameFromPositionID(WS.state[penaltyStatePath + '.CallingPosition']))
+  return !callingPositionIsDefaultPosition && _callingOfficialIsAssignedToCallingPosition(k, penaltyStatePath)
 }
 
 function cbeGetOtherOfficialPositionOptionText(k) {
   // generates the Position: Official labels for the 'Other' select control
-  const positionPath = k.substring(0, k.lastIndexOf('.'));
-  const positionName = WS.state[positionPath + '.Name'];
-  const currentOfficialName = WS.state[positionPath + '.CurrentOfficialName'];
+  const positionStatePath = k.upTo('OfficialPosition')
+  const positionName = WS.state[positionStatePath + '.Name'];
+  const currentOfficialName = WS.state[positionStatePath + '.CurrentOfficialName'];
   if (positionName && currentOfficialName) {
     return positionName + ': ' + currentOfficialName;
   }
@@ -132,7 +210,7 @@ function cbeIsOtherOfficialPositionOptionSelectedInitialValue(k, v, elem) {
   //  it's value matches the CallingPosition, and
   //  the CallingOfficial matches the CallingPosition.CurrentOfficial
   const penaltyStatePath = _getPenaltyStatePath(elem);
-  return (elem.attr('value') == WS.state[penaltyStatePath + '.CallingPosition']) && _callingOfficialIsAssignedToCallingPosition(k.Game, penaltyStatePath)
+  return (elem.attr('value') == WS.state[penaltyStatePath + '.CallingPosition']) && _callingOfficialIsAssignedToCallingPosition(k, penaltyStatePath)
 }
 
 function cbeSelectOtherOfficialPosition(k, callingPositionID, elem, event) {
@@ -145,7 +223,7 @@ function cbeSelectOtherOfficialPosition(k, callingPositionID, elem, event) {
     _assignCaller(penaltyStatePath, null, null)
   } else {
     const positionShortName = _getPositionShortNameFromPositionID(callingPositionID) 
-    const callingOfficialID = _getOfficialIDFromOfficialPositionShortName(k.Game, positionShortName)
+    const callingOfficialID = _getOfficialIDFromOfficialPositionShortName(k, positionShortName)
     _assignCaller(penaltyStatePath, callingPositionID, callingOfficialID)
   }
 
@@ -178,7 +256,7 @@ function cbeIsTemporaryAssignmentActive (k, v, elem) {
   const penaltyStatePath = _getPenaltyStatePath(elem);
   const callingPositionID = WS.state[penaltyStatePath + '.CallingPosition'] || ""
   const callingOfficialID = WS.state[penaltyStatePath + '.CallingOfficial'] || ""
-  return (callingPositionID || callingOfficialID) ? !_callingOfficialIsAssignedToCallingPosition(k.Game, penaltyStatePath) : false
+  return (callingPositionID || callingOfficialID) ? !_callingOfficialIsAssignedToCallingPosition(k, penaltyStatePath) : false
 }
 
 function cbeToggleTemporaryAssignment(k, v, elem, event) {
