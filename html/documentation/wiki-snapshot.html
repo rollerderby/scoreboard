@@ -706,7 +706,7 @@ if("undefined"==typeof jQuery)throw new Error("Bootstrap's JavaScript requires j
           <div class="nav-container">
             <div class="nav-inner" id="scroll-spy" style="width: min-content; overflow: auto; top: 60px; bottom: 0; padding 10px 0 10px 0;">
               <span class="toc">Table of contents</span>
-              <p>This document is a snapshot of the <a href="https://github.com/rollerderby/scoreboard/wiki">CRG Wiki</a> bundled with the v2027.1 release of CRG. If you have internet access it is recommended that you refer to the online version of the Wiki as it may contain relevant updates.</p>
+              <p>This document is a snapshot of the <a href="https://github.com/rollerderby/scoreboard/wiki">CRG Wiki</a> bundled with the v2027.2 release of CRG. If you have internet access it is recommended that you refer to the online version of the Wiki as it may contain relevant updates.</p>
 <h3 id="howtos">Howtos</h3>
 <ul class="nav"><li><strong><a href="#Installing-the-Scoreboard-Software">Installing the Scoreboard Software</a></strong><ul class="nav"><li><span>Instructions for getting the software installed and running on a standalone computer to provide a functioning scoreboard.</span></li></ul></li><li><strong><a href="#Quick-Start-Guide">Quick Start Guide</a></strong><ul class="nav"><li><span>Basic information to run a game with only what is mandatory for a regulation game. See the pages below for the full feature set.</span></li></ul></li><li><strong><a href="#Preparing-a-Game">Preparing a Game</a></strong></li><li><strong><a href="#Scoreboard-Operation">Scoreboard Operation</a></strong></li><li><strong><a href="#Configuring-Hotkeys">Configuring Hotkeys</a></strong></li><li><strong><a href="#Using-the-Scoreboard-on-a-Network">Using the Scoreboard on a Network</a></strong></li><li><strong><a href="#Penalty-Tracking">Penalty Tracking</a></strong></li><li><strong><a href="#Lineup-Tracking">Lineup Tracking</a></strong></li><li><span>The </span><strong>Penalty Lineup Tracking</strong> interface combines the PT and LT inputs for one team on a single screen. See those pages for info how to operate it.</li><li><strong><a href="#Penalty-Box-Timing">Penalty Box Timing</a></strong></li></ul><h3 id="tips-tricks">Tips &amp; Tricks</h3>
 <ul class="nav"><li><strong><a href="#Scoreboard-Best-Practices">Scoreboard Best Practices</a></strong></li><li><strong><a href="#Graphics">Graphics</a></strong><ul class="nav"><li><span>Information on graphics for use with CRG, such as team logos and sponsor banners.</span></li></ul></li><li><strong><a href="#External-Links">External Links</a></strong><ul class="nav"><li><span>Links to other sites with information about CRG Scoreboard.</span></li></ul></li></ul><h3 id="details-about-screens-tabs">Details about Screens / Tabs</h3>
@@ -739,7 +739,7 @@ if("undefined"==typeof jQuery)throw new Error("Bootstrap's JavaScript requires j
 </li>
 </ul>
 <h2 id="downloading-the-scoreboard">Downloading the Scoreboard</h2>
-<p>The project is currently hosted on GitHub, and ZIP files can be downloaded from the <a href="https://github.com/rollerderby/scoreboard/releases">GitHub Releases Page</a>. It is recommended that you use the version labeled &quot;Latest release&quot; (green box). The &quot;Pre-release&quot; (orange box) versions are currently in development and testing, and are not recommended for sanctioned games or tournaments.</p>
+<p>The project is currently hosted on GitHub, and ZIP files can be downloaded from the <a href="https://github.com/rollerderby/scoreboard/releases">GitHub Releases Page</a>. It is recommended that you use the version labeled &quot;Latest release&quot; (green box). The &quot;Pre-release&quot; (orange box) versions are currently in development and testing, and are not recommended for sanctioned games or tournaments. Make sure you download the file named crg-scoreboard_vYYYY.X.zip, not the &quot;Source code&quot; ones.</p>
 <p>After downloading, you have to extract the archive. Attempting to run from the zip file will not work.</p>
 <h2 id="setting-up-the-scoreboard">Setting up the Scoreboard</h2>
 <p>Once everything is installed, use your file manager to navigate to the scoreboard folder and run the scoreboard background script by double-clicking on it.</p>
@@ -751,9 +751,10 @@ if("undefined"==typeof jQuery)throw new Error("Bootstrap's JavaScript requires j
 <li><p>Linux users: Run scoreboard.sh to start the script. If you are unable to start it, you may have to allow script files to be executable as programs  (Right-click on the file &gt; Properties &gt; &quot;Allow run as program&quot;).</p>
 </li>
 </ul>
-<p>Once it starts successfully, the scoreboard script will open a new window and display a series of status messages. You must keep this script running in order for the scoreboard to function, so do not close the window. You may minimize the window without effect. If there are errors during scoreboard operation, this window may contain output that can be useful for diagnosing tthe problem. So it&#39;s worth taking a snapshot.</p>
+<p>If you get a message <code>Error: Unable to access jarfile lib/crg-scoreboard.jar</code> you most likely have downloaded the source code instead of the immediately usable scoreboard archive. See <a href="#downloading-the-scoreboard">Downloading the Scoreboard</a> above.</p>
+<p>Once it starts successfully, the scoreboard script will open a new window and display a series of status messages. You must keep this script running in order for the scoreboard to function, so do not close the window. You may minimize the window without effect. If there are errors during scoreboard operation, this window may contain output that can be useful for diagnosing the problem. So it&#39;s worth taking a snapshot.</p>
 <p>In your file manager, open start.html with the recommended browser. You may need to right-click on the file and choose the <strong>Open With</strong> option. The browser will open to localhost:8000 where several options are presented.</p>
-<p>Assuming that your scoreboard computer is set up with a monitor/laptop screen as a primary display for the operator, and a separate projector as a second display, right-click on the second link for <strong>Main Scoreboard</strong> and choose <strong>Open link in new window</strong>. Drag the new window with the main scoreboard onto the second display, click inside the window, and press the F11 key to make the window full screen. In the first browser window that you opened on the primary display, click on <strong>Main Operator Control Panel</strong>.</p>
+<p>Assuming that your scoreboard computer is set up with a monitor/laptop screen as a primary display for the operator, and a separate projector as a second display, right-click on the second link for <strong>Main Scoreboard</strong> and choose <strong>Open link in new window</strong>. Drag the new window with the main scoreboard onto the second display, click inside the window, and press the F11 key to make the window full screen. In the first browser window that you opened on the primary display, click on <strong>Scoreboard Operator Panel</strong>.</p>
 <p>When the control panel displays, it will ask you for an operator name. Enter your name and click Login. This operator name is used to store your personalized settings such as key controls.</p>
 <p class="page" id="Quick-Start-Guide"></p><h1>Quick Start Guide</h1>
 <p>These instructions are intended to get you up and running as fast as possible with operating a scoreboard computer that is in the following state:</p>
@@ -2311,6 +2312,7 @@ The editor for stored teams will always be a screen with a single team while the
 <p class="page" id="Files"></p><h1>Files</h1>
 <p>The Files screen allows you to upload and download files used in the scoreboard.</p>
 <p>The (sub)tabs contain files of the respective types, seperated by use case. If you want to copy or delete them in bulk you will find them in subfolders of the &quot;html&quot; folder in your CRG install. (The names of the subfolders correspond to the headers on the screen.)</p>
+<p>Hidden files, i.e. files whose name starts with a . (such as the .DS_Store files macOS Finder creates when you open a folder), are ignored by the scoreboard and will not be listed or displayed.</p>
 <p>See <a href="#Graphics">Graphics</a> for info on resolutions, formats, etc.</p>
 <p class="page" id="Scoreboard-Video-Overlays"></p><h1>Scoreboard Video Overlays</h1>
 <p>The scoreboard features a video overlay that can be used during event livestreams, for example on Twitch or YouTube.</p>
@@ -2531,7 +2533,7 @@ Let&#39;s add some more buttons.</p>
     <span class="hljs-tag">&lt;/<span class="hljs-name">div</span>&gt;</span>
 <span class="hljs-tag">&lt;/<span class="hljs-name">body</span>&gt;</span></pre><p><strong>example.js:</strong></p>
 <pre class="hljs"><span class="hljs-function"><span class="hljs-keyword">function</span> <span class="hljs-title">openPopup</span>(<span class="hljs-params">k, v, elem, event</span>) </span>{
-    WS.SetupDialog($(<span class="hljs-string">&#x27;#ClockDialog&#x27;</span>), k, {
+  WS.SetupDialog($(<span class="hljs-string">&#x27;#ClockDialog&#x27;</span>), k, {
     <span class="hljs-attr">title</span>: WS.state[k + <span class="hljs-string">&#x27;.Name&#x27;</span>] + <span class="hljs-string">&#x27; Clock&#x27;</span>,
     <span class="hljs-attr">width</span>: <span class="hljs-number">400</span>,
     <span class="hljs-attr">buttons</span>: {
@@ -3404,6 +3406,11 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <li><a href="#elements-in-scoreboardclients">Elements in <code>ScoreBoard.Clients</code></a></li>
 <li><a href="#elements-in-scoreboardclientsclient-and-scoreboardclientsdeviceclient">Elements in <code>ScoreBoard.Clients.Client(*)</code> and <code>ScoreBoard.Clients.Device(*).Client(*)</code></a></li>
 <li><a href="#elements-in-scoreboardclientsdevice">Elements in <code>ScoreBoard.Clients.Device(*)</code></a></li>
+<li><a href="#elements-in-scoreboardtracks">Elements in <code>ScoreBoard.Tracks</code></a></li>
+<li><a href="#elements-in-scoreboardtracksservergame">Elements in <code>ScoreBoard.Tracks.ServerGame(*)</code></a></li>
+<li><a href="#elements-in-scoreboardtrackspulledgame">Elements in <code>ScoreBoard.Tracks.PulledGame(*)</code></a></li>
+<li><a href="#elements-in-scoreboardtrackstrackgame">Elements in <code>ScoreBoard.Tracks.TrackGame(*)</code></a></li>
+<li><a href="#elements-in-scoreboardtrackstrack">Elements in <code>ScoreBoard.Tracks.Track(*)</code></a></li>
 <li><a href="#elements-in-scoreboardpreparedteam">Elements in <code>ScoreBoard.PreparedTeam(*)</code></a></li>
 <li><a href="#elements-in-scoreboardpreparedteamskater">Elements in <code>ScoreBoard.PreparedTeam(*).Skater(*)</code></a></li>
 <li><a href="#elements-in-scorebaoadpreparedofficial">Elements in <code>ScoreBaoad.PreparedOfficial(*)</code></a></li>
@@ -3616,6 +3623,13 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <td></td>
 </tr>
 <tr>
+<td><code>Tracks</code></td>
+<td>Tracks</td>
+<td>no</td>
+<td>from 2027.2</td>
+<td></td>
+</tr>
+<tr>
 <td><code>PreparedTeam(_id_)</code></td>
 <td>PreparedTeam</td>
 <td>yes</td>
@@ -3711,6 +3725,13 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <td>number</td>
 <td>yes</td>
 <td>from 5.0.10</td>
+<td></td>
+</tr>
+<tr>
+<td><code>AttentionGrab</code></td>
+<td>bool</td>
+<td>yes</td>
+<td>from 2027.2</td>
 </tr>
 </tbody>
 </table>
@@ -4939,6 +4960,13 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <td>string</td>
 <td>yes</td>
 <td>from 2023.0</td>
+<td></td>
+</tr>
+<tr>
+<td><code>Pronunciation</code></td>
+<td>string</td>
+<td>yes</td>
+<td>from 2027.2</td>
 <td></td>
 </tr>
 <tr>
@@ -7419,6 +7447,24 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <td>default: <code>contain</code></td>
 </tr>
 <tr>
+<td><code>ScoreBoard.Tracks.TournamentServer</code></td>
+<td><code>true</code>, <code>false</code></td>
+<td>from 2027.2</td>
+<td>default: <code>false</code></td>
+</tr>
+<tr>
+<td><code>ScoreBoard.Tracks.Server</code></td>
+<td>empty or IP address</td>
+<td>from 2027.2</td>
+<td>default: empty</td>
+</tr>
+<tr>
+<td><code>ScoreBoard.Tracks.Track</code></td>
+<td>text</td>
+<td>from 2027.2</td>
+<td>default: empty</td>
+</tr>
+<tr>
 <td><code>ScoreBoard.View_BoxStyle</code></td>
 <td>empty, <code>box_flat</code>, <code>box_flat_bright</code></td>
 <td></td>
@@ -8072,6 +8118,589 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 </tr>
 </tbody>
 </table>
+<h2 id="elements-in-scoreboard-tracks">Elements in <code>ScoreBoard.Tracks</code></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value Type</th>
+<th>Writable</th>
+<th>Versions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Readonly</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ServerError</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ServerContact</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>ServerConnected</code></td>
+<td>boolean</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ServerVersion</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ServerGame(_id_)</code></td>
+<td>ServerGame</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PulledGame(_id_)</code></td>
+<td>PulledGame</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TrackGame(_id_)</code></td>
+<td>TrackGame</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Track(_id_)</code></td>
+<td>Track</td>
+<td>no</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="elements-in-scoreboard-tracks-servergame-">Elements in <code>ScoreBoard.Tracks.ServerGame(*)</code></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value Type</th>
+<th>Writable</th>
+<th>Versions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Readonly</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Name</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>GameNo</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Date</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>StartTime</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Track</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>State</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RunsOn</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>HandedOver</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Pull</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="elements-in-scoreboard-tracks-pulledgame-">Elements in <code>ScoreBoard.Tracks.PulledGame(*)</code></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value Type</th>
+<th>Writable</th>
+<th>Versions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Readonly</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Name</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Server</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Track</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Pulled</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>Pushed</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>Error</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>HandedOver</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>Push</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>HandOver</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TakeBack</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Forget</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="elements-in-scoreboard-tracks-trackgame-">Elements in <code>ScoreBoard.Tracks.TrackGame(*)</code></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value Type</th>
+<th>Writable</th>
+<th>Versions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Readonly</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Name</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Track</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Pulled</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>Pushed</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>HandedOver</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>HandOverError</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Release</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="elements-in-scoreboard-tracks-track-">Elements in <code>ScoreBoard.Tracks.Track(*)</code></h2>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value Type</th>
+<th>Writable</th>
+<th>Versions</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Id</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Readonly</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Name</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RemoteAddr</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>LastSeen</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td>walltime</td>
+</tr>
+<tr>
+<td><code>Version</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Refused</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Game</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>GameName</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>GameState</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Period</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Jam</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>InJam</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Clock</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>ClockTime</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>PeriodClock</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Team1</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Team2</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Score1</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Score2</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Timeouts1</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Timeouts2</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OfficialReviews1</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OfficialReviews2</code></td>
+<td>number</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RetainedOfficialReview1</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>RetainedOfficialReview2</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Lead1</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Lead2</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>TimeoutOwner</code></td>
+<td>string</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>OfficialReview</code></td>
+<td>bool</td>
+<td>no</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><code>Remove</code></td>
+<td>-</td>
+<td>yes</td>
+<td></td>
+</tr>
+</tbody>
+</table>
 <h2 id="elements-in-scoreboard-preparedteam-">Elements in <code>ScoreBoard.PreparedTeam(*)</code></h2>
 <table>
 <thead>
@@ -8221,6 +8850,13 @@ And remember that javascript is case sensitive! <code>k.team</code> would not ha
 <td>string</td>
 <td>yes</td>
 <td>from 2023.0</td>
+<td></td>
+</tr>
+<tr>
+<td><code>Pronunciation</code></td>
+<td>string</td>
+<td>yes</td>
+<td>from 2027.2</td>
 </tr>
 </tbody>
 </table>
