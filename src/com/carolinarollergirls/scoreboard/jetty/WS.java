@@ -146,6 +146,13 @@ public class WS extends WebSocketServlet {
                 case "Set":
                     sbClient.write();
                     String key = (String) json.get("key");
+                    String readOnly = sb.getTracks().readOnlyReason(key);
+                    if (readOnly != null) {
+                        json = new HashMap<>();
+                        json.put("authorization", readOnly);
+                        send(json);
+                        break;
+                    }
                     Object value = json.get("value");
                     String v;
                     if (value == null) {

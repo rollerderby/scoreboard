@@ -4,6 +4,9 @@ WS.Register([
   'ScoreBoard.Game(' + _windowFunctions.getParam('game') + ').Period(*).CurrentJam',
   'ScoreBoard.Rulesets.Ruleset(*).Parent',
   'ScoreBoard.Rulesets.Default',
+  'ScoreBoard.Tracks.ServerGame(*)',
+  'ScoreBoard.Tracks.PulledGame(*)',
+  'ScoreBoard.Settings.Setting(ScoreBoard.Tracks.Track)',
 ]);
 
 function opToggleKeyEdit(k, v, elem) {
@@ -127,6 +130,56 @@ function opIsStartableGame(k, v) {
 
 function opFetchGame(k, v, elem) {
   return elem.siblings('select').val();
+}
+
+function _opIsMyTrack(track) {
+  return track !== '' && track === WS.state['ScoreBoard.Settings.Setting(ScoreBoard.Tracks.Track)'];
+}
+
+function _opServerGameKey(elem) {
+  const prefix = 'ScoreBoard.Tracks.ServerGame(' + $(elem).attr('ServerGame') + ').';
+  // this track's games first, then by date, start time and game number
+  return (
+    (_opIsMyTrack(WS.state[prefix + 'Track'] || '') ? '0 ' : '1 ') +
+    (WS.state[prefix + 'Date'] || '9999') +
+    ' ' +
+    (WS.state[prefix + 'StartTime'] || '99:99') +
+    ' ' +
+    ('0000' + (WS.state[prefix + 'GameNo'] || '')).slice(-4) +
+    ' ' +
+    WS.state[prefix + 'Name']
+  );
+}
+
+function opServerGameSort(a, b) {
+  return _opServerGameKey(a) > _opServerGameKey(b);
+}
+
+function opServerGameLabel(k, v) {
+  const track = WS.state[k.upTo('ServerGame') + '.Track'] || '';
+  return v + (track && !_opIsMyTrack(track) ? ' (track ' + track + ')' : '');
+}
+
+function opIsNotPullable(k, v) {
+  const prefix = k.upTo('ServerGame') + '.';
+  // running on another track, handed over for review or already played
+  return (
+    (v !== '' && !_opIsMyTrack(v)) || isTrue(WS.state[prefix + 'HandedOver']) || WS.state[prefix + 'State'] === 'Finished'
+  );
+}
+
+function opHideHandOver(k) {
+  // only while the game on this scoreboard is a pulled one that hasn't been handed over yet
+  return (
+    k.PulledGame !== WS.state['ScoreBoard.CurrentGame.Game'] ||
+    Number(WS.state['ScoreBoard.Tracks.PulledGame(' + k.PulledGame + ').HandedOver'] || 0) > 0
+  );
+}
+
+function opPullServerGame(k, v, elem) {
+  // the track puts the game on the scoreboard once it has arrived
+  WS.Set('ScoreBoard.Tracks.ServerGame(' + elem.siblings('select').val() + ').Pull', true);
+  sbCloseDialog(k, v, elem);
 }
 
 function opIsDefaultRuleset(k, v) {
