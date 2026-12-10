@@ -81,7 +81,11 @@ public final class OfficialImpl extends ScoreBoardEventProviderImpl<Official> im
     protected void valueChanged(Value<?> prop, Object value, Object last, Source source, Flag flag) {
         if (prop == ROLE && value != null) {
             String role = (String) value;
-            if (ROLE_HR.equals(role)) {
+            if ("".equals(role)) {
+                set(P1_TEAM, null);
+                set(SWAP, false);
+                set(CURRENT_POSITION, null);
+            } else if (ROLE_HR.equals(role)) {
                 game.set(Game.HEAD_REF, this);
                 set(CURRENT_POSITION, game.getOfficialPosition("IPRR"));
             } else if (ROLE_HNSO.equals(role)) {
