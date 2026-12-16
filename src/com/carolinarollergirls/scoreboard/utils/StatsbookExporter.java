@@ -211,7 +211,9 @@ public final class StatsbookExporter extends Thread {
         int lastExpRow = 45;
         boolean hasOrExpIndicators = false;
 
-        if ("Offical Reviews".equals(igrf.getRow(44).getCell(0).getStringCellValue())) {
+        // older statsbooks spell it "Offical"
+        String orLabel = igrf.getRow(44).getCell(0).getStringCellValue();
+        if ("Official Reviews".equals(orLabel) || "Offical Reviews".equals(orLabel)) {
             lastExpRow = 43;
             hasOrExpIndicators = true;
         }
