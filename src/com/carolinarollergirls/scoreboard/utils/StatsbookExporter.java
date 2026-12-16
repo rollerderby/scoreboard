@@ -752,6 +752,8 @@ public final class StatsbookExporter extends Thread {
     private void setCell(Row row, int col, double value) { setCell(row, col, value, ""); }
     private void setCell(Row row, int col, double value, String comment) {
         Cell cell = row.getCell(col);
+        // a value on a formula cell only replaces the cached result - drop the formula
+        if (cell.getCellType() == CellType.FORMULA) { cell.removeFormula(); }
         cell.setCellValue(value);
         setComment(cell, comment);
     }
