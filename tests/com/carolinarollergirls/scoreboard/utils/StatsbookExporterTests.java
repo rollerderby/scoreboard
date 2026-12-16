@@ -24,9 +24,13 @@ import org.junit.rules.TemporaryFolder;
 
 import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
+import com.carolinarollergirls.scoreboard.core.game.PenaltyImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
+import com.carolinarollergirls.scoreboard.core.interfaces.Expulsion;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.Official;
+import com.carolinarollergirls.scoreboard.core.interfaces.Penalty;
 import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
 import com.carolinarollergirls.scoreboard.core.interfaces.Skater;
@@ -45,6 +49,7 @@ public class StatsbookExporterTests {
     private Game g;
     private Team t1;
     private Team t2;
+    private static final String YES_NO = "YES  |  NO"; // as in the blank
 
     @Before
     public void setUp() throws Exception {
@@ -157,6 +162,74 @@ public class StatsbookExporterTests {
         assertEquals(12.0, score.getRow(6).getCell(34).getNumericCellValue(), 0.0);
     }
 
+    @Test
+    public void testExpulsionAndReviewOnIgrf() throws Exception {
+        Skater s = skater(t1, "7");
+        g.startJam();
+        advance(10000);
+        penalty(s, 0, "B"); // expulsion
+        g.stopJamTO();
+        advance(5000);
+        t2.execute(Team.OFFICIAL_REVIEW);
+        advance(60000);
+        g.stopJamTO();
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        // no suspension checked - it may not be decided yet, so the officials circle it on the form
+        assertEquals(YES_NO, text(igrf, 40, 11));
+        assertEquals(YES_NO, text(igrf, 6, 11));
+        // the boxes in the "Official Reviews" row: was there an OR, was there an expulsion
+        assertEquals("Official Reviews", text(igrf, 44, 0));
+        assertEquals("YES", text(igrf, 44, 3));
+        assertEquals("YES", text(igrf, 44, 10));
+    }
+
+    @Test
+    public void testThreeExpulsions() throws Exception {
+        g.startJam();
+        advance(10000);
+        for (String number : new String[] {"1", "2", "3"}) { penalty(skater(t1, number), 0, "B"); }
+        g.stopJamTO();
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        // the blank has room for two, the third mustn't overwrite the "Official Reviews" row
+        assertEquals(YES_NO, text(igrf, 40, 11));
+        assertEquals(YES_NO, text(igrf, 42, 11));
+        assertEquals("Official Reviews", text(igrf, 44, 0));
+        assertEquals("YES", text(igrf, 44, 10));
+    }
+
+    @Test
+    public void testSuspensionRecommended() throws Exception {
+        Skater a = skater(t1, "7");
+        g.startJam();
+        advance(10000);
+        penalty(a, 0, "B");
+        penalty(skater(t2, "8"), 0, "X");
+        g.stopJamTO();
+        g.get(Game.EXPULSION, a.getPenalty("0").getId()).set(Expulsion.SUSPENSION, true);
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        assertEquals("YES", text(igrf, 6, 11));
+        // the expulsions in no particular order
+        int susp = text(igrf, 40, 0).contains("#7 ") ? 40 : 42;
+        assertEquals("YES", text(igrf, susp, 11));
+        assertEquals(YES_NO, text(igrf, susp == 40 ? 42 : 40, 11));
+    }
+
+    @Test
+    public void testSuspensionServed() throws Exception {
+        Sheet igrf = export(A4).getSheet("IGRF");
+        // nothing happened - the box stays untouched
+        assertEquals(YES_NO, text(igrf, 6, 11));
+        assertEquals("NO", text(igrf, 44, 10));
+
+        g.set(Game.SUSPENSIONS_SERVED, "Team 1 #12");
+        igrf = export(A4).getSheet("IGRF");
+        assertEquals("YES", text(igrf, 6, 11));
+        assertEquals("Team 1 #12", text(igrf, 39, 4));
+    }
+
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
     // workbook in two threads at once
     private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
@@ -197,5 +270,11 @@ public class StatsbookExporterTests {
         case STRING: return c.getStringCellValue();
         default: return "";
         }
+    }
+
+    private void penalty(Skater s, int number, String code) {
+        Penalty p = new PenaltyImpl(s, number);
+        s.add(Skater.PENALTY, p);
+        p.set(Penalty.CODE, code);
     }
 }
