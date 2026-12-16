@@ -140,14 +140,15 @@ public class StatsbookExporterTests {
 
         Sheet score = export(A4).getSheet("Score");
         assertEquals("X", text(score, 3, 25));
-        assertEquals("4 + NI", text(score, 3, 26));
+        assertEquals("4", text(score, 3, 26));
+        assertEquals("4 + NI", score.getRow(3).getCell(26).getCellComment().getString().getString());
         assertEquals("4", text(score, 3, 35));
-        assertEquals("3 + SP", text(score, 3, 7));
-        assertEquals("3", text(score, 3, 16));
+        assertEquals("3", text(score, 3, 7));
         assertEquals("2", text(score, 4, 7));
         // after recalculating, the totals include the points of the initial trips
         FormulaEvaluator eval = score.getWorkbook().getCreationHelper().createFormulaEvaluator();
         assertEquals(4.0, eval.evaluate(score.getRow(3).getCell(36)).getNumberValue(), 0.0);
+        assertEquals(3.0, eval.evaluate(score.getRow(3).getCell(16)).getNumberValue(), 0.0);
         assertEquals(5.0, eval.evaluate(score.getRow(4).getCell(17)).getNumberValue(), 0.0);
         // sums in a trip cell also carry their result, which is shown as long as the cell isn't recalculated
         assertEquals("=4+0", text(score, 5, 7));
