@@ -400,6 +400,66 @@ public class StatsbookExporterTests {
         assertEquals(93, igrf.getRow(0).getCell(0).getNumericCellValue(), 0);
     }
 
+    @Test
+    public void testExportAddsJamRows() throws Exception {
+        for (String blank : new String[] {"wftda-statsbook-full-A4.xlsx", "wftda-statsbook-full-us-letter.xlsx"}) {
+            // 21 jams with a star pass in period 1: 42 rows, 4 more than the blank has
+            Workbook wb = export(blank, 21);
+            Sheet score = wb.getSheet("Score");
+            assertEquals(blank, 21, score.getRow(43).getCell(0).getNumericCellValue(), 0);
+            assertEquals(blank, "SP", score.getRow(44).getCell(0).getStringCellValue());
+            assertEquals(blank, "IF(COUNT(A4:A45),COUNT(A4:A45),\"\")", score.getRow(45).getCell(0).getCellFormula());
+            assertEquals(blank, "IF(COUNT(Score!A4:A45)=0,\"\",Score!R46)",
+                         wb.getSheet("IGRF").getRow(35).getCell(2).getCellFormula());
+            assertEquals(blank, "IF(Score!A45=\"\",\"\",Score!A45)",
+                         wb.getSheet("Lineups").getRow(44).getCell(0).getCellFormula());
+            // period 2 moved down with its formulas
+            assertEquals(blank, "IF(COUNT(A50:A87),COUNT(A50:A87),\"\")", score.getRow(87).getCell(0).getCellFormula());
+            // the shading still alternates row by row (the last row has its own border)
+            for (int r = 6; r <= 43; r++) {
+                assertEquals(blank + " row " + r, score.getRow(r - 2).getCell(1).getCellStyle().getIndex(),
+                             score.getRow(r).getCell(1).getCellStyle().getIndex());
+            }
+            // the SK sheet has 2 rows for each new row, numbered on from the jam above
+            Sheet sk = wb.getSheet("SK");
+            assertEquals(blank, "A77+1", sk.getRow(78).getCell(0).getCellFormula());
+            assertEquals(blank, "A83+1", sk.getRow(84).getCell(0).getCellFormula());
+            assertEquals(blank, "Per 1 Total", sk.getRow(86).getCell(0).getStringCellValue());
+            assertEquals(blank,
+                         "IF(ISNA(MATCH($A85,Score!A$4:A$45,0)),\"\",MATCH($A85,Score!A$4:A$45,0)+ROW(Score!A$3))",
+                         sk.getRow(84).getCell(1).getCellFormula());
+            assertEquals(blank, "Per 2", sk.getRow(93).getCell(0).getStringCellValue());
+            assertEquals(blank,
+                         "IF(ISNA(MATCH($A96,Score!A$50:A$87,0)),\"\",MATCH($A96,Score!A$50:A$87,0)+ROW(Score!A$49))",
+                         sk.getRow(95).getCell(1).getCellFormula());
+            for (int r = 8; r <= 83; r++) {
+                assertEquals(blank + " SK row " + r, sk.getRow(r - 4).getCell(2).getCellStyle().getIndex(),
+                             sk.getRow(r).getCell(2).getCellStyle().getIndex());
+            }
+            wb.close();
+        }
+    }
+
+    @Test
+    public void testExportAddsEvenRows() throws Exception {
+        // 20 jams, 19 of them with a star pass: 39 rows, 1 more than the blank has; 2 are added for the shading
+        Workbook wb = export("wftda-statsbook-full-A4.xlsx", 20, 19);
+        Sheet score = wb.getSheet("Score");
+        assertEquals("IF(COUNT(A4:A43),COUNT(A4:A43),\"\")", score.getRow(43).getCell(0).getCellFormula());
+        assertEquals("Per 1 Total", wb.getSheet("SK").getRow(82).getCell(0).getStringCellValue());
+        wb.close();
+    }
+
+    @Test
+    public void testExportFullBlankUnchanged() throws Exception {
+        // 19 jams with a star pass: exactly the 38 rows of the blank
+        Workbook wb = export("wftda-statsbook-full-A4.xlsx", 19);
+        Sheet score = wb.getSheet("Score");
+        assertEquals("SP", score.getRow(40).getCell(0).getStringCellValue());
+        assertEquals("IF(COUNT(A4:A41),COUNT(A4:A41),\"\")", score.getRow(41).getCell(0).getCellFormula());
+        wb.close();
+    }
+
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
     // workbook in two threads at once
     private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
@@ -455,5 +515,30 @@ public class StatsbookExporterTests {
         o.set(Official.ROLE, role);
         o.set(Official.NAME, name);
         return o;
+    }
+
+    // plays the jams in period 1, each with a star pass by team 1, and exports the game into the blank
+    private Workbook export(String blank, int jams) throws Exception { return export(blank, jams, jams); }
+    // plays the jams in period 1, the first ones with a star pass by team 1, and exports the game into the blank
+    private Workbook export(String blank, int jams, int starPasses) throws Exception {
+        ScoreBoard sb = new ScoreBoardImpl(false);
+        sb.postAutosaveUpdate();
+        sb.getSettings().set(ScoreBoard.SETTING_STATSBOOK_INPUT, BlankStatsbooks.get(blank).getAbsolutePath());
+        waitForBlankCheck(sb);
+        Game g = sb.getCurrentGame().get(CurrentGame.GAME);
+        for (int i = 0; i < jams; i++) {
+            g.startJam();
+            ScoreBoardClock.getInstance().advance(10000);
+            if (i < starPasses) { g.getTeam(Team.ID_1).set(Team.STAR_PASS, true); }
+            ScoreBoardClock.getInstance().advance(10000);
+            g.stopJamTO();
+            ScoreBoardClock.getInstance().advance(30000);
+        }
+        BasePath.set(dir.getRoot()); // where the statsbook is written
+        new StatsbookExporter(g).join();
+        BasePath.set(oldBasePath);
+        assertEquals(blank, "", g.get(Game.EXPORT_BLOCKED_BY));
+        File f = new File(dir.getRoot(), "html/game-data/xlsx/" + g.getFilename() + ".xlsx");
+        return WorkbookFactory.create(f);
     }
 }
