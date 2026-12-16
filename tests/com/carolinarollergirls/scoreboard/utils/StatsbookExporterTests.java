@@ -26,6 +26,7 @@ import com.carolinarollergirls.scoreboard.core.game.GameImpl;
 import com.carolinarollergirls.scoreboard.core.game.PenaltyImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
+import com.carolinarollergirls.scoreboard.core.interfaces.Expulsion;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
 import com.carolinarollergirls.scoreboard.core.interfaces.Official;
 import com.carolinarollergirls.scoreboard.core.interfaces.Penalty;
@@ -35,6 +36,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.Team;
 
 public class StatsbookExporterTests {
     private static final String A4 = "wftda-statsbook-full-A4.xlsx";
+    private static final String YES_NO = "YES  |  NO"; // as in the blank
 
     @Rule
     public TemporaryFolder dir = new TemporaryFolder();
@@ -114,8 +116,9 @@ public class StatsbookExporterTests {
         g.stopJamTO();
 
         Sheet igrf = export(A4).getSheet("IGRF");
-        assertEquals("NO", text(igrf, 40, 11));
-        assertEquals("NO", text(igrf, 6, 11));
+        // no suspension checked - it may not be decided yet, so the officials circle it on the form
+        assertEquals(YES_NO, text(igrf, 40, 11));
+        assertEquals(YES_NO, text(igrf, 6, 11));
         // the boxes in the "Official Reviews" row: was there an OR, was there an expulsion
         assertEquals("Official Reviews", text(igrf, 44, 0));
         assertEquals("YES", text(igrf, 44, 3));
@@ -131,10 +134,41 @@ public class StatsbookExporterTests {
 
         Sheet igrf = export(A4).getSheet("IGRF");
         // the blank has room for two, the third mustn't overwrite the "Official Reviews" row
-        assertEquals("NO", text(igrf, 40, 11));
-        assertEquals("NO", text(igrf, 42, 11));
+        assertEquals(YES_NO, text(igrf, 40, 11));
+        assertEquals(YES_NO, text(igrf, 42, 11));
         assertEquals("Official Reviews", text(igrf, 44, 0));
         assertEquals("YES", text(igrf, 44, 10));
+    }
+
+    @Test
+    public void testSuspensionRecommended() throws Exception {
+        Skater a = skater(t1, "7");
+        g.startJam();
+        advance(10000);
+        penalty(a, 0, "B");
+        penalty(skater(t2, "8"), 0, "X");
+        g.stopJamTO();
+        g.get(Game.EXPULSION, a.getPenalty("0").getId()).set(Expulsion.SUSPENSION, true);
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        assertEquals("YES", text(igrf, 6, 11));
+        // the expulsions in no particular order
+        int susp = text(igrf, 40, 0).contains("#7 ") ? 40 : 42;
+        assertEquals("YES", text(igrf, susp, 11));
+        assertEquals(YES_NO, text(igrf, susp == 40 ? 42 : 40, 11));
+    }
+
+    @Test
+    public void testSuspensionServed() throws Exception {
+        Sheet igrf = export(A4).getSheet("IGRF");
+        // nothing happened - the box stays untouched
+        assertEquals(YES_NO, text(igrf, 6, 11));
+        assertEquals("NO", text(igrf, 44, 10));
+
+        g.set(Game.SUSPENSIONS_SERVED, "Team 1 #12");
+        igrf = export(A4).getSheet("IGRF");
+        assertEquals("YES", text(igrf, 6, 11));
+        assertEquals("Team 1 #12", text(igrf, 39, 4));
     }
 
     private void penalty(Skater s, int number, String code) {

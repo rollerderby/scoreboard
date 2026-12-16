@@ -228,12 +228,13 @@ public final class StatsbookExporter extends Thread {
             hasSuspension = hasSuspension || e.get(Expulsion.SUSPENSION);
             row = igrf.getRow(rowId);
             row.getCell(0).setCellValue(e.get(Expulsion.INFO) + " " + e.get(Expulsion.EXTRA_INFO));
-            row.getCell(11).setCellValue(e.get(Expulsion.SUSPENSION) ? "YES" : "NO");
+            // an unchecked suspension may not be decided yet - leave "YES | NO" for the officials
+            if (e.get(Expulsion.SUSPENSION)) { row.getCell(11).setCellValue("YES"); }
 
             rowId += 2;
             if (rowId > lastExpRow) { break; } // no more space
         }
-        igrf.getRow(6).getCell(11).setCellValue(hasSuspension ? "YES" : "NO");
+        if (hasSuspension) { igrf.getRow(6).getCell(11).setCellValue("YES"); }
 
         if (hasOrExpIndicators) {
             row = igrf.getRow(44);
