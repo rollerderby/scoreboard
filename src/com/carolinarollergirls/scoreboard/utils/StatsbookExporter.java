@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
@@ -117,6 +119,7 @@ public final class StatsbookExporter extends Thread {
                 in.close();
 
                 countJamRows();
+                synchronized (coreLock) { addJamRows(); }
 
                 synchronized (coreLock) { fillIgrfAndPenalties(); }
                 synchronized (coreLock) {
@@ -149,6 +152,93 @@ public final class StatsbookExporter extends Thread {
             jamRows[period] = row - startRow;
             row += 4;
         }
+    }
+
+    // a period with more jams and star passes than the blank statsbook has rows for gets more rows, as WFTDA's
+    // instructions add them: inserted above the period's last row, so the formulas' ranges over the period grow with
+    // them, and an even number of them, so the rows' shading keeps alternating
+    private void addJamRows() {
+        int firstRow = 3;
+        for (int pn = 0; pn < 2 && pn < game.getCurrentPeriodNumber(); pn++) {
+            int extra = rowsNeeded(game.get(Game.PERIOD, pn + 1)) - jamRows[pn];
+            if (extra > 0) {
+                extra += extra % 2;
+                int lastRow = firstRow + jamRows[pn] - 1;
+                insertJamRows(wb, lastRow, extra, pn + 1);
+                Logger.printMessage("Statsbook export: added " + extra + " row(s) to period " + (pn + 1));
+                jamRows[pn] += extra;
+            }
+            firstRow += jamRows[pn] + 4;
+        }
+    }
+
+    /**
+     * Inserts rows above the given row (a period's last jam row) on the Score, Lineups and OS Offset sheets, and a jam
+     * for each of them on the SK sheet.
+     */
+    static void insertJamRows(Workbook wb, int lastRow, int extra, int period) {
+        String[] names = {"Score", "Lineups", "OS Offset"};
+        // the sheets refer to each other row by row - move them all before filling the new rows
+        for (String name : names) {
+            Sheet sheet = wb.getSheet(name);
+            sheet.shiftRows(lastRow, sheet.getLastRowNum(), extra, true, false);
+        }
+        for (String name : names) { fillInsertedRows((XSSFSheet) wb.getSheet(name), lastRow, extra, 1); }
+
+        // the SK sheet has 2 rows per jam, numbered down from the period's first jam, and its totals below the last
+        XSSFSheet sk = (XSSFSheet) wb.getSheet("SK");
+        if (sk == null) { return; }
+        int totals = -1;
+        for (Row row : sk) {
+            Cell cell = row.getCell(0);
+            if (cell != null && cell.getCellType() == CellType.STRING &&
+                ("Per " + period + " Total").equals(cell.getStringCellValue())) {
+                totals = row.getRowNum();
+            }
+        }
+        if (totals < 0) { return; }
+        sk.shiftRows(totals - 2, sk.getLastRowNum(), 2 * extra, true, false);
+        fillInsertedRows(sk, totals - 2, 2 * extra, 2);
+    }
+
+    // fills the rows inserted above the given row with copies of the rows above them, in the same order as their
+    // shading alternates, and copies the formulas of the moved rows below them again
+    private static void fillInsertedRows(XSSFSheet sheet, int firstNew, int count, int rowsPerJam) {
+        int pattern = 2 * rowsPerJam;
+        for (int i = 0; i < count; i++) {
+            sheet.createRow(firstNew + i)
+                .copyRowFrom(sheet.getRow(firstNew - pattern + i % pattern), new CellCopyPolicy());
+        }
+        // the moved last jam still refers to the rows that used to be above it - copy the formulas again
+        // (copying replaces the cells, so keep its styles)
+        for (int r = firstNew + count; r < firstNew + count + rowsPerJam; r++) {
+            XSSFRow moved = sheet.getRow(r);
+            Map<Integer, CellStyle> styles = new HashMap<>();
+            for (Cell cell : moved) { styles.put(cell.getColumnIndex(), cell.getCellStyle()); }
+            moved.copyRowFrom(sheet.getRow(r - rowsPerJam), new CellCopyPolicy.Builder().mergedRegions(false).build());
+            for (Cell cell : moved) {
+                if (styles.containsKey(cell.getColumnIndex())) { cell.setCellStyle(styles.get(cell.getColumnIndex())); }
+            }
+        }
+        for (int r = firstNew; r < firstNew + count + rowsPerJam; r++) {
+            for (Cell cell : sheet.getRow(r)) {
+                // copies get the value 0 - drop it as the blank has none, or a program that doesn't
+                // recalculate on load (LibreOffice) shows 0
+                if (cell.getCellType() == CellType.FORMULA && ((XSSFCell) cell).getCTCell().isSetV()) {
+                    ((XSSFCell) cell).getCTCell().unsetV();
+                }
+            }
+        }
+    }
+
+    private int rowsNeeded(Period p) {
+        int rows = 0;
+        if (p.getCurrentJam().getPeriod() != p) { return 0; } // period has no jams
+        for (int jn = 1; jn <= p.getCurrentJamNumber(); jn++) {
+            Jam jam = p.getJam(jn);
+            if (jam != null) { rows += jam.get(Jam.STAR_PASS) ? 2 : 1; }
+        }
+        return rows;
     }
 
     private void fillIgrfAndPenalties() {
