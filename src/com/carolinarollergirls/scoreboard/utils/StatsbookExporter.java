@@ -761,6 +761,10 @@ public final class StatsbookExporter extends Thread {
         Cell cell = row.getCell(col);
         if (values.size() > 1) {
             cell.setCellFormula(values.stream().map(String::valueOf).collect(Collectors.joining("+")));
+            // store the result as well - Excel and LibreOffice show a stored 0 instead of calculating the formula
+            int sum = 0;
+            for (int v : values) { sum += v; }
+            cell.setCellValue(sum);
         } else if (values.size() == 1) {
             cell.setCellValue(values.get(0));
         }

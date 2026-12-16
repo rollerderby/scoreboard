@@ -121,6 +121,23 @@ public class StatsbookExporterTests {
         t1.set(Team.TRIP_SCORE, 2);
         g.stopJamTO();
 
+        advance(30000);
+        // team 1's jammer scores on the initial trip and nothing on the next one
+        g.startJam();
+        advance(15000);
+        t1.set(Team.TRIP_SCORE, 4);
+        t1.execute(Team.ADD_TRIP);
+        advance(15000);
+        g.stopJamTO();
+        advance(30000);
+        // team 2's jammer scores on 11 trips after the initial one: trip 10 and later share the last column
+        g.startJam();
+        for (int i = 0; i < 11; i++) {
+            t2.execute(Team.ADD_TRIP);
+            t2.set(Team.TRIP_SCORE, 4);
+        }
+        g.stopJamTO();
+
         Sheet score = export(A4).getSheet("Score");
         assertEquals("X", text(score, 3, 25));
         assertEquals("4 + NI", text(score, 3, 26));
@@ -132,6 +149,11 @@ public class StatsbookExporterTests {
         FormulaEvaluator eval = score.getWorkbook().getCreationHelper().createFormulaEvaluator();
         assertEquals(4.0, eval.evaluate(score.getRow(3).getCell(36)).getNumberValue(), 0.0);
         assertEquals(5.0, eval.evaluate(score.getRow(4).getCell(17)).getNumberValue(), 0.0);
+        // sums in a trip cell also carry their result, which is shown as long as the cell isn't recalculated
+        assertEquals("=4+0", text(score, 5, 7));
+        assertEquals(4.0, score.getRow(5).getCell(7).getNumericCellValue(), 0.0);
+        assertEquals("=4+4+4", text(score, 6, 34));
+        assertEquals(12.0, score.getRow(6).getCell(34).getNumericCellValue(), 0.0);
     }
 
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
