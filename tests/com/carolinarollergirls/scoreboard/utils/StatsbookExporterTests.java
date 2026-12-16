@@ -1,6 +1,7 @@
 package com.carolinarollergirls.scoreboard.utils;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -8,6 +9,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
 import org.apache.poi.ss.usermodel.Cell;
@@ -15,6 +17,7 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.After;
 import org.junit.Before;
@@ -24,6 +27,7 @@ import org.junit.rules.TemporaryFolder;
 
 import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
+import com.carolinarollergirls.scoreboard.core.game.OfficialImpl;
 import com.carolinarollergirls.scoreboard.core.game.PenaltyImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
@@ -35,6 +39,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
 import com.carolinarollergirls.scoreboard.core.interfaces.Skater;
 import com.carolinarollergirls.scoreboard.core.interfaces.Team;
+import com.carolinarollergirls.scoreboard.event.Child;
 
 public class StatsbookExporterTests {
     private static final String A4 = "wftda-statsbook-full-A4.xlsx";
@@ -230,6 +235,38 @@ public class StatsbookExporterTests {
         assertEquals("Team 1 #12", text(igrf, 39, 4));
     }
 
+    @Test
+    public void testTooManyRefs() throws Exception {
+        g.set(Game.HEAD_REF, official(Game.REF, Official.ROLE_HR, "Head Ref"));
+        for (int i = 1; i <= 8; i++) { official(Game.REF, Official.ROLE_OPR, "Ref " + i); }
+        Official jr = official(Game.REF, Official.ROLE_JR, "Jammer Ref");
+        jr.set(Official.P1_TEAM, t1);
+        g.startJam();
+        advance(10000);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // 7 rows below the head referee in the blank; 2 rows are added for the other 9 referees, above the note
+        assertEquals("Head Ref", text(igrf, 79, 2));
+        int opr = 0;
+        for (int row = 80; row <= 88; row++) {
+            if (Official.ROLE_OPR.equals(text(igrf, row, 0))) { opr++; }
+        }
+        assertEquals(8, opr);
+        assertTrue(text(igrf, 89, 0), text(igrf, 89, 0).startsWith("Positions may be left blank"));
+        assertEquals("=A56", text(igrf, 90, 0));
+        assertTrue(igrf.getMergedRegions().toString(),
+                   igrf.getMergedRegions().contains(CellRangeAddress.valueOf("A90:M90")));
+        assertEquals("IGRF!$A$1:$M$92", wb.getPrintArea(wb.getSheetIndex(igrf)));
+        // other sheets still find the referees where the blank has them; the last row moved with its links
+        assertEquals("IF(ISBLANK(IGRF!C80), \"\", IGRF!C80)",
+                     wb.getSheet("Rosters").getRow(3).getCell(10).getCellFormula());
+        assertEquals("IF(ISBLANK(IGRF!C89),\"\",IGRF!C89)",
+                     wb.getSheet("Rosters").getRow(10).getCell(10).getCellFormula());
+        assertEquals("Jammer Ref", text(wb.getSheet("Score"), 0, 14));
+    }
+
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
     // workbook in two threads at once
     private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
@@ -276,5 +313,13 @@ public class StatsbookExporterTests {
         Penalty p = new PenaltyImpl(s, number);
         s.add(Skater.PENALTY, p);
         p.set(Penalty.CODE, code);
+    }
+
+    private Official official(Child<Official> type, String role, String name) {
+        Official o = new OfficialImpl(g, UUID.randomUUID().toString(), type);
+        g.add(type, o);
+        o.set(Official.ROLE, role);
+        o.set(Official.NAME, name);
+        return o;
     }
 }
