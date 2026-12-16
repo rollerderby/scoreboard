@@ -6,6 +6,7 @@ import static java.nio.file.StandardWatchEventKinds.OVERFLOW;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.ClosedWatchServiceException;
 import java.nio.file.FileSystems;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -71,7 +72,7 @@ public final class MediaImpl extends ScoreBoardEventProviderImpl<Media> implemen
                     WatchKey key;
                     try {
                         key = watchService.take();
-                    } catch (InterruptedException x) { return; }
+                    } catch (InterruptedException | ClosedWatchServiceException x) { return; }
                     Path dir = (Path) key.watchable();
                     String format = dir.getName(dir.getNameCount() - 2).toString();
                     String type = dir.getName(dir.getNameCount() - 1).toString();
@@ -102,6 +103,13 @@ public final class MediaImpl extends ScoreBoardEventProviderImpl<Media> implemen
             }
         };
         thread.start();
+    }
+
+    /** Ends the thread that watches the media folders. */
+    public void stopWatching() {
+        try {
+            watchService.close();
+        } catch (IOException e) { Logger.printStackTrace("closing filesystem watcher", e); }
     }
 
     private void checkForAddedOrRemovedFiles(String format, String type) {

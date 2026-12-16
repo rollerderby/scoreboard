@@ -31,6 +31,7 @@ public class MediaServletTests {
 
     private File oldDir;
     private File typeDir;
+    private ScoreBoardImpl sb;
     private MediaServlet ms;
     private FileItemFactory factory = new DiskFileItemFactory();
 
@@ -40,11 +41,13 @@ public class MediaServletTests {
         typeDir = new File(dir.getRoot(), "html/themes/custom");
         oldDir = BasePath.get();
         BasePath.set(dir.getRoot());
-        ms = new MediaServlet(new ScoreBoardImpl(false), new File(dir.getRoot(), "html").getPath());
+        sb = new ScoreBoardImpl(false);
+        ms = new MediaServlet(sb, new File(dir.getRoot(), "html").getPath());
     }
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         BasePath.set(oldDir);
     }
 

@@ -117,6 +117,9 @@ public class TracksImplTests {
 
     @After
     public void tearDown() throws Exception {
+        server.close();
+        track2.close();
+        track3.close();
         BasePath.set(oldDir);
         ScoreBoardClock.getInstance().start(false);
         GameImpl.setQuickClockThreshold(1000L);

@@ -38,6 +38,9 @@ public interface ScoreBoard extends ScoreBoardEventProvider {
 
     public boolean isInitialLoadDone();
 
+    /** Stops the threads and drops the links that keep this scoreboard in memory, for tests that create many. */
+    public void close();
+
     public static Collection<Property<?>> props = new ArrayList<>();
 
     public static final Value<String> BLANK_STATSBOOK_FOUND =

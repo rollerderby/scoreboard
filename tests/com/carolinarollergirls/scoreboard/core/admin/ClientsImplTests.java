@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -37,6 +38,11 @@ public class ClientsImplTests {
     public void setUp() throws Exception {
         sb = new ScoreBoardImpl(false);
         clients = (ClientsImpl) sb.getClients();
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     @Test

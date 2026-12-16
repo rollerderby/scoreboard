@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 
 import java.util.UUID;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -47,6 +48,11 @@ public class SkaterImplTests {
         fastForwardJams(5);
         fastForwardPeriod();
         fastForwardJams(3);
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     private void fastForwardJams(int number) {

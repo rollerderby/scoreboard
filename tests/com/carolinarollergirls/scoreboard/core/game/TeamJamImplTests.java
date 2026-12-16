@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.LinkedList;
 import java.util.Queue;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -50,6 +51,11 @@ public class TeamJamImplTests {
                  .get(Team.RUNNING_OR_UPCOMING_TEAM_JAM);
         ScoreBoardClock.getInstance().stop();
         GameImpl.setQuickClockThreshold(0L);
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     @Test
