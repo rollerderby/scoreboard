@@ -5,6 +5,7 @@ import static org.junit.Assert.assertFalse;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
@@ -12,12 +13,45 @@ import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFFormulaEvaluator;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
+import com.carolinarollergirls.scoreboard.core.game.GameImpl;
+import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
+import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
+import com.carolinarollergirls.scoreboard.core.interfaces.Team;
 
 public class StatsbookExporterTests {
+    @Rule
+    public TemporaryFolder dir = new TemporaryFolder();
+
+    private File oldBasePath;
+
+    @Before
+    public void setUp() throws Exception {
+        oldBasePath = BasePath.get();
+        new File(dir.getRoot(), "html/game-data/xlsx").mkdirs();
+        ScoreBoardClock.getInstance().stop();
+        GameImpl.setQuickClockThreshold(0L);
+    }
+
+    @After
+    public void tearDown() throws Exception {
+        ScoreBoardClock.getInstance().start(false);
+        GameImpl.setQuickClockThreshold(1000L);
+        BasePath.set(oldBasePath);
+    }
+
     private static XSSFWorkbook roundTrip(XSSFWorkbook wb) throws IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         wb.write(out);
@@ -94,5 +128,68 @@ public class StatsbookExporterTests {
         assertEquals(6, lineups.getRow(8).getCell(0).getNumericCellValue(), 0);
         // points 3+4+5+6+7+8 plus 6 offsets of 10
         assertEquals(93, igrf.getRow(0).getCell(0).getNumericCellValue(), 0);
+    }
+
+    @Test
+    public void testExportAddsJamRows() throws Exception {
+        for (String blank : new String[] {"wftda-statsbook-full-A4.xlsx", "wftda-statsbook-full-us-letter.xlsx"}) {
+            // 21 jams with a star pass in period 1: 42 rows, 4 more than the blank has
+            Workbook wb = export(blank, 21);
+            Sheet score = wb.getSheet("Score");
+            assertEquals(blank, 21, score.getRow(43).getCell(0).getNumericCellValue(), 0);
+            assertEquals(blank, "SP", score.getRow(44).getCell(0).getStringCellValue());
+            assertEquals(blank, "IF(COUNT(A4:A45),COUNT(A4:A45),\"\")", score.getRow(45).getCell(0).getCellFormula());
+            assertEquals(blank, "IF(COUNT(Score!A4:A45)=0,\"\",Score!R46)",
+                         wb.getSheet("IGRF").getRow(35).getCell(2).getCellFormula());
+            assertEquals(blank, "IF(Score!A45=\"\",\"\",Score!A45)",
+                         wb.getSheet("Lineups").getRow(44).getCell(0).getCellFormula());
+            // period 2 moved down with its formulas
+            assertEquals(blank, "IF(COUNT(A50:A87),COUNT(A50:A87),\"\")", score.getRow(87).getCell(0).getCellFormula());
+            wb.close();
+        }
+    }
+
+    @Test
+    public void testExportFullBlankUnchanged() throws Exception {
+        // 19 jams with a star pass: exactly the 38 rows of the blank
+        Workbook wb = export("wftda-statsbook-full-A4.xlsx", 19);
+        Sheet score = wb.getSheet("Score");
+        assertEquals("SP", score.getRow(40).getCell(0).getStringCellValue());
+        assertEquals("IF(COUNT(A4:A41),COUNT(A4:A41),\"\")", score.getRow(41).getCell(0).getCellFormula());
+        wb.close();
+    }
+
+    // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
+    // workbook in two threads at once
+    private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
+        long end = System.currentTimeMillis() + 30000;
+        while (!"true".equals(sb.get(ScoreBoard.BLANK_STATSBOOK_FOUND)) &&
+               !"broken".equals(sb.get(ScoreBoard.BLANK_STATSBOOK_FOUND)) && System.currentTimeMillis() < end) {
+            Thread.sleep(10);
+        }
+    }
+
+    // plays the jams in period 1, each with a star pass by team 1, and exports the game into the blank
+    private Workbook export(String blank, int jams) throws Exception {
+        ScoreBoard sb = new ScoreBoardImpl(false);
+        sb.postAutosaveUpdate();
+        sb.getSettings().set(ScoreBoard.SETTING_STATSBOOK_INPUT,
+                             new File("tests/statsbooks/" + blank).getAbsolutePath());
+        waitForBlankCheck(sb);
+        Game g = sb.getCurrentGame().get(CurrentGame.GAME);
+        for (int i = 0; i < jams; i++) {
+            g.startJam();
+            ScoreBoardClock.getInstance().advance(10000);
+            g.getTeam(Team.ID_1).set(Team.STAR_PASS, true);
+            ScoreBoardClock.getInstance().advance(10000);
+            g.stopJamTO();
+            ScoreBoardClock.getInstance().advance(30000);
+        }
+        BasePath.set(dir.getRoot()); // where the statsbook is written
+        new StatsbookExporter(g).join();
+        BasePath.set(oldBasePath);
+        assertEquals(blank, "", g.get(Game.EXPORT_BLOCKED_BY));
+        File f = new File(dir.getRoot(), "html/game-data/xlsx/" + g.getFilename() + ".xlsx");
+        return WorkbookFactory.create(f);
     }
 }
