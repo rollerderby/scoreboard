@@ -9,6 +9,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -40,15 +41,22 @@ import com.carolinarollergirls.scoreboard.core.game.OfficialImpl;
 import com.carolinarollergirls.scoreboard.core.game.PenaltyImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
 import com.carolinarollergirls.scoreboard.core.game.TeamImpl;
+import com.carolinarollergirls.scoreboard.core.interfaces.Clock;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Expulsion;
+import com.carolinarollergirls.scoreboard.core.interfaces.Fielding;
+import com.carolinarollergirls.scoreboard.core.interfaces.FloorPosition;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
 import com.carolinarollergirls.scoreboard.core.interfaces.Official;
 import com.carolinarollergirls.scoreboard.core.interfaces.Penalty;
+import com.carolinarollergirls.scoreboard.core.interfaces.Period;
 import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
+import com.carolinarollergirls.scoreboard.core.interfaces.ScoringTrip;
 import com.carolinarollergirls.scoreboard.core.interfaces.Skater;
 import com.carolinarollergirls.scoreboard.core.interfaces.Team;
+import com.carolinarollergirls.scoreboard.core.interfaces.TeamJam;
+import com.carolinarollergirls.scoreboard.core.interfaces.Timeout;
 import com.carolinarollergirls.scoreboard.event.Child;
 
 public class StatsbookExporterTests {
@@ -65,6 +73,7 @@ public class StatsbookExporterTests {
     private Game g;
     private Team t1;
     private Team t2;
+    private static final String LETTER = "wftda-statsbook-full-us-letter.xlsx";
 
     @Before
     public void setUp() throws Exception {
@@ -460,6 +469,845 @@ public class StatsbookExporterTests {
         wb.close();
     }
 
+    @Test
+    public void testScore() throws Exception {
+        Skater j1 = skater(t1, "12");
+        Skater j2 = skater(t2, "56");
+        // jam 1: team 1 gets lead, scores 4 and 3 and calls it; team 2 loses lead eligibility and doesn't get past
+        // the initial trip
+        t1.field(j1, Role.JAMMER);
+        t2.field(j2, Role.JAMMER);
+        g.startJam();
+        advance(5000);
+        t1.set(Team.LEAD, true);
+        t2.set(Team.LOST, true);
+        advance(15000);
+        t1.set(Team.TRIP_SCORE, 4);
+        advance(15000);
+        t1.execute(Team.ADD_TRIP);
+        t1.set(Team.TRIP_SCORE, 3);
+        t1.set(Team.CALLOFF, true);
+        g.stopJamTO();
+        advance(30000);
+        // jam 2: nobody gets lead, the jam runs its full time
+        g.startJam();
+        advance(120000);
+
+        Sheet score = export(A4).getSheet("Score");
+        // team 1: jam, jammer, lost, lead, call, inj, initial trip (empty: it was completed), trips 2 and 3
+        assertEquals("1", text(score, 3, 0));
+        assertEquals("12", text(score, 3, 1));
+        assertEquals("", text(score, 3, 2));
+        assertEquals("X", text(score, 3, 3));
+        assertEquals("X", text(score, 3, 4));
+        assertEquals("", text(score, 3, 6));
+        assertEquals("4", text(score, 3, 7));
+        assertEquals("3", text(score, 3, 8));
+        // team 2: lost, no initial pass
+        assertEquals("1", text(score, 3, 19));
+        assertEquals("56", text(score, 3, 20));
+        assertEquals("X", text(score, 3, 21));
+        assertEquals("", text(score, 3, 22));
+        assertEquals("X", text(score, 3, 25));
+        // jam 2
+        assertEquals("2", text(score, 4, 0));
+        assertEquals("", text(score, 4, 3));
+        assertEquals("", text(score, 4, 4));
+        assertEquals("X", text(score, 4, 6));
+        assertEquals("2", text(score, 4, 19));
+        assertEquals("", text(score, 5, 0));
+    }
+
+    @Test
+    public void testScoreStarPass() throws Exception {
+        Skater jammer = skater(t1, "12");
+        Skater pivot = skater(t1, "34");
+        t1.field(jammer, Role.JAMMER);
+        t1.field(pivot, Role.PIVOT);
+        g.startJam();
+        advance(5000);
+        t1.set(Team.LEAD, true);
+        advance(15000);
+        t1.set(Team.TRIP_SCORE, 4);
+        advance(5000);
+        t1.execute(Team.ADD_TRIP);
+        t1.set(Team.STAR_PASS, true);
+        advance(10000);
+        t1.set(Team.TRIP_SCORE, 3);
+        g.stopJamTO();
+        advance(30000);
+        g.startJam();
+        advance(10000);
+        g.stopJamTO();
+
+        Sheet score = export(A4).getSheet("Score");
+        // the jammer's trips on the jam's row, the pivot's on the star pass row; the other team gets SP*
+        assertEquals("1", text(score, 3, 0));
+        assertEquals("12", text(score, 3, 1));
+        assertEquals("X", text(score, 3, 3));
+        assertEquals("4", text(score, 3, 7));
+        assertEquals("", text(score, 3, 8));
+        assertEquals("SP", text(score, 4, 0));
+        assertEquals("34", text(score, 4, 1));
+        assertEquals("3", text(score, 4, 8));
+        assertEquals("1", text(score, 3, 19));
+        assertEquals("SP*", text(score, 4, 19));
+        // the next jam comes after the star pass row
+        assertEquals("2", text(score, 5, 0));
+    }
+
+    @Test
+    public void testLineups() throws Exception {
+        Skater jammer = skater(t1, "12");
+        Skater pivot = skater(t1, "34");
+        Skater[] blockers = {skater(t1, "5"), skater(t1, "6"), skater(t1, "7")};
+        Skater jammer2 = skater(t2, "56");
+        Skater blocker2 = skater(t2, "8");
+        t1.field(jammer, Role.JAMMER);
+        t1.field(pivot, Role.PIVOT);
+        for (Skater s : blockers) { t1.field(s, Role.BLOCKER); }
+        t2.field(jammer2, Role.JAMMER);
+        t2.field(blocker2, Role.BLOCKER);
+        t2.set(Team.NO_PIVOT, true);
+        g.startJam();
+        advance(20000);
+        blockers[0].setPenaltyBox(true);
+        advance(10000);
+        g.stopJamTO();
+
+        Sheet lineups = export(A4).getSheet("Lineups");
+        // team 1: no pivot, jammer (number from Score), pivot, blockers, the blocker who went to the box mid-jam
+        assertEquals("", text(lineups, 3, 1));
+        assertEquals("34", text(lineups, 3, 6));
+        assertEquals("5", text(lineups, 3, 10));
+        assertEquals("-", text(lineups, 3, 11));
+        assertEquals("6", text(lineups, 3, 14));
+        assertEquals("7", text(lineups, 3, 18));
+        // team 2: no pivot, its blocker in the first blocker's place
+        assertEquals("X", text(lineups, 3, 27));
+        assertEquals("", text(lineups, 3, 32));
+        assertEquals("8", text(lineups, 3, 36));
+    }
+
+    @Test
+    public void testExportWithoutJams() throws Exception {
+        Sheet score = export(A4).getSheet("Score");
+        assertEquals("", text(score, 3, 0));
+    }
+
+    @Test
+    public void testExportWithoutBlank() throws Exception {
+        g.startJam();
+        g.stopJamTO();
+        BasePath.set(dir.getRoot());
+        new StatsbookExporter(g).join();
+        BasePath.set(oldBasePath);
+        assertEquals("", g.get(Game.EXPORT_BLOCKED_BY));
+        assertEquals(0, new File(dir.getRoot(), "html/game-data/xlsx").list().length);
+    }
+
+    @Test
+    public void testExportWithBrokenBlank() throws Exception {
+        File broken = dir.newFile("broken.xlsx");
+        sb.getSettings().set(ScoreBoard.SETTING_STATSBOOK_INPUT, broken.getAbsolutePath());
+        waitForBlankCheck(sb);
+        g.startJam();
+        g.stopJamTO();
+        BasePath.set(dir.getRoot());
+        new StatsbookExporter(g).join();
+        BasePath.set(oldBasePath);
+        assertFalse(new File(dir.getRoot(), "html/game-data/xlsx/" + g.getFilename() + ".xlsx").exists());
+    }
+
+    @Test
+    public void testRosterAndTeams() throws Exception {
+        t1.set(Team.LEAGUE_NAME, "Home League");
+        t1.set(Team.TEAM_NAME, "Home Team");
+        t1.set(Team.UNIFORM_COLOR, "Red");
+        t2.set(Team.TEAM_NAME, "Away Team");
+        Skater a = skater(t1, "7");
+        a.set(Skater.NAME, "Seven");
+        Skater b = skater(t1, "12");
+        b.set(Skater.NAME, "Twelve");
+        b.set(Skater.FLAGS, "C");
+        Skater alt = skater(t1, "21");
+        alt.set(Skater.NAME, "Alternate");
+        alt.set(Skater.FLAGS, "ALT");
+        Skater bench = skater(t1, "99");
+        bench.set(Skater.FLAGS, "BC");
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        assertEquals("Home League", text(igrf, 9, 1));
+        assertEquals("Home Team", text(igrf, 10, 1));
+        assertEquals("Red", text(igrf, 11, 1));
+        assertEquals("Away Team", text(igrf, 10, 8));
+        // skaters sorted by number, the alternate crossed out, bench staff not on the roster
+        assertEquals("12", text(igrf, 13, 1));
+        assertEquals("Twelve", text(igrf, 13, 2));
+        assertEquals("21*", text(igrf, 14, 1));
+        assertEquals("Alternate", text(igrf, 14, 2));
+        assertEquals("7", text(igrf, 15, 1));
+        assertEquals("", text(igrf, 16, 1));
+        assertEquals("Twelve", text(igrf, 48, 1));
+    }
+
+    @Test
+    public void testPenalties() throws Exception {
+        Skater s = skater(t1, "7");
+        Skater s2 = skater(t2, "8");
+        g.startJam();
+        advance(10000);
+        penalty(s, 1, "X");
+        g.stopJamTO();
+        advance(30000);
+        g.startJam();
+        advance(10000);
+        penalty(s, 2, "P");
+        penalty(s2, 1, "B");
+        penalty(s2, 0, "B"); // expulsion
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet pen = wb.getSheet("Penalties");
+        // team 1 from column 1, team 2 from column 16; code on the skater's row, jam number below it
+        assertEquals("X", text(pen, 3, 1));
+        assertEquals("1", text(pen, 4, 1));
+        assertEquals("P", text(pen, 3, 2));
+        assertEquals("2", text(pen, 4, 2));
+        assertEquals("B", text(pen, 3, 16));
+        assertEquals("2", text(pen, 4, 16));
+        // expulsion in the FO/EXP column
+        assertEquals("B", text(pen, 3, 25));
+        assertEquals("2", text(pen, 4, 25));
+        // the expulsion on Game Clock, in the row of jam 2
+        Sheet clock = wb.getSheet("Game Clock");
+        assertEquals("EXP", text(clock, 11, 3));
+    }
+
+    @Test
+    public void testTimeouts() throws Exception {
+        t1.set(Team.UNIFORM_COLOR, "Red");
+        t2.set(Team.UNIFORM_COLOR, "Blue");
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        advance(5000);
+        t1.execute(Team.TIMEOUT);
+        advance(60000);
+        g.stopJamTO();
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        advance(5000);
+        t2.execute(Team.OFFICIAL_REVIEW);
+        advance(60000);
+        g.getCurrentTimeout().set(Timeout.RETAINED_REVIEW, true);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet clock = wb.getSheet("Game Clock");
+        // timeouts per team, with the period clock at the end of the timeout
+        assertEquals("28:55", text(clock, 4, 3));
+        assertEquals("", text(clock, 6, 3));
+        assertEquals("27:50", text(clock, 6, 6));
+        // events in the jam rows
+        assertEquals("TO", text(clock, 10, 3));
+        assertEquals("Red; 29:00", text(clock, 10, 4)); // the time the jam ended
+        assertEquals("OR", text(clock, 11, 3));
+        // period 2: team 1's used timeout crossed off
+        assertEquals("X", text(clock, 55, 3));
+        assertEquals("", text(clock, 55, 4));
+        Sheet reviews = wb.getSheet("Official Reviews");
+        assertEquals("2", text(reviews, 3, 4));
+        assertEquals("YES", text(reviews, 3, 10));
+    }
+
+    @Test
+    public void testIgrfHead() throws Exception {
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_VENUE, "Sporthal"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_CITY, "Rotterdam"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_GAME_NUMBER, "3"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_TOURNAMENT, "Spring Cup"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_HOST, "Host League"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_DATE, "2027-03-14"));
+        g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_START_TIME, "13:30"));
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        assertEquals("Sporthal", text(igrf, 2, 1));
+        assertEquals("Rotterdam", text(igrf, 2, 8));
+        assertEquals("3", text(igrf, 2, 11));
+        assertEquals("Spring Cup", text(igrf, 4, 1));
+        assertEquals("Host League", text(igrf, 4, 8));
+        assertEquals(LocalDateTime.of(2027, 3, 14, 0, 0), igrf.getRow(6).getCell(1).getLocalDateTimeCellValue());
+        assertEquals(LocalDateTime.of(2027, 3, 14, 13, 30), igrf.getRow(6).getCell(8).getLocalDateTimeCellValue());
+    }
+
+    @Test
+    public void testOfficials() throws Exception {
+        Official hnso = official(Game.NSO, Official.ROLE_HNSO, "Head NSO");
+        hnso.set(Official.LEAGUE, "NSO League");
+        hnso.set(Official.CERT, "2");
+        g.set(Game.HEAD_NSO, hnso);
+        official(Game.NSO, Official.ROLE_JT, "Timer");
+        Official sk = official(Game.NSO, Official.ROLE_SK, "Scorer");
+        sk.set(Official.P1_TEAM, t1);
+        sk.set(Official.SWAP, true);
+        Official lt = official(Game.NSO, Official.ROLE_LT, "Liner");
+        lt.set(Official.P1_TEAM, t2);
+        official(Game.NSO, Official.ROLE_PT, "Tracker");
+        Official hr = official(Game.REF, Official.ROLE_HR, "Head Ref");
+        g.set(Game.HEAD_REF, hr);
+        Official jr = official(Game.REF, Official.ROLE_JR, "Jammer Ref");
+        jr.set(Official.P1_TEAM, t2);
+        // a jam in each period, so both period headers are filled
+        playPeriod();
+        playPeriod();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // head NSO in its own row (the role is printed there already), the other NSOs below it
+        assertEquals("Head Non-Skating Official", text(igrf, 59, 0));
+        assertEquals("Head NSO", text(igrf, 59, 2));
+        assertEquals("NSO League", text(igrf, 59, 7));
+        assertEquals("2", text(igrf, 59, 10));
+        // sorted by role
+        assertEquals(Official.ROLE_PT, text(igrf, 60, 0));
+        assertEquals("Tracker", text(igrf, 60, 2));
+        assertEquals("Timer", text(igrf, 61, 2));
+        assertEquals("Scorer", text(igrf, 62, 2));
+        assertEquals("Liner", text(igrf, 63, 2));
+        assertEquals("", text(igrf, 64, 2));
+        assertEquals("Head Ref", text(igrf, 79, 2));
+        assertEquals("Jammer Ref", text(igrf, 80, 2));
+        // names in the sheet headers; the SK swaps teams at halftime, the LT doesn't
+        Sheet score = wb.getSheet("Score");
+        assertEquals("Scorer", text(score, 0, 11));
+        assertEquals("", text(score, 0, 30));
+        assertEquals("", text(score, 42, 11));
+        assertEquals("Scorer", text(score, 42, 30));
+        // JRs swap too by default
+        assertEquals("Jammer Ref", text(score, 0, 33));
+        assertEquals("Jammer Ref", text(score, 42, 14));
+        assertEquals("", text(score, 42, 33));
+        Sheet lineups = wb.getSheet("Lineups");
+        assertEquals("Liner", text(lineups, 0, 41));
+        assertEquals("Tracker", text(wb.getSheet("Penalties"), 0, 13));
+    }
+
+    @Test
+    public void testOsOffset() throws Exception {
+        g.startJam();
+        advance(30000);
+        g.stopJamTO();
+        g.getCurrentPeriod().getJam(1).getTeamJam(Team.ID_2).set(TeamJam.OS_OFFSET, 2);
+        g.getCurrentPeriod().getJam(1).getTeamJam(Team.ID_2).set(TeamJam.OS_OFFSET_REASON, "points missed");
+        advance(30000);
+        g.startJam();
+        advance(30000);
+        g.stopJamTO();
+        g.getCurrentPeriod().getJam(2).getTeamJam(Team.ID_1).set(TeamJam.OS_OFFSET, -1);
+        g.getCurrentPeriod().getJam(2).getTeamJam(Team.ID_1).set(TeamJam.OS_OFFSET_REASON, "wrong trip");
+
+        Workbook wb = export(A4);
+        Sheet os = wb.getSheet("OS Offset");
+        assertEquals("2", text(os, 3, 8));
+        assertEquals("points missed", text(os, 3, 9));
+        assertEquals("-1", text(os, 4, 1));
+        assertEquals("wrong trip", text(os, 4, 2));
+        Sheet igrf = wb.getSheet("IGRF");
+        assertEquals("yes", text(igrf, 38, 3));
+        // all reasons, in jam order
+        assertEquals("points missed, wrong trip", text(igrf, 38, 8));
+    }
+
+    @Test
+    public void testPeriod2AndOvertime() throws Exception {
+        playPeriod();
+        playPeriod();
+        g.startOvertime();
+        g.startJam();
+        advance(20000);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet score = wb.getSheet("Score");
+        // period 2 starts at row 43 + 3; the overtime jam is part of period 2
+        assertEquals("1", text(score, 3, 0));
+        assertEquals("", text(score, 4, 0));
+        assertEquals("1", text(score, 45, 0));
+        assertEquals("2", text(score, 46, 0));
+        assertEquals("Overtime Jam", comment(score, 46, 0).trim());
+        assertEquals("", text(score, 47, 0));
+        // jam durations on Game Clock
+        Sheet clock = wb.getSheet("Game Clock");
+        assertEquals("20", text(clock, 62, 1));
+    }
+
+    @Test
+    public void testManyTrips() throws Exception {
+        Skater j = skater(t1, "12");
+        t1.field(j, Role.JAMMER);
+        g.startJam();
+        advance(5000);
+        t1.set(Team.LEAD, true);
+        // trips 2 to 11, 4 points each
+        for (int trip = 2; trip <= 11; trip++) {
+            if (trip > 2) { t1.execute(Team.ADD_TRIP); }
+            t1.set(Team.TRIP_SCORE, 4);
+            advance(5000);
+        }
+        g.stopJamTO();
+
+        Sheet score = export(A4).getSheet("Score");
+        // a column for trips 2 to 9, the rest added up in the last one
+        for (int col = 7; col <= 14; col++) { assertEquals("trip " + (col - 5), "4", text(score, 3, col)); }
+        assertEquals("=4+4", text(score, 3, 15));
+    }
+
+    @Test
+    public void testUnknownSkaters() throws Exception {
+        Skater jammer = skater(t1, "12");
+        t1.field(jammer, Role.JAMMER);
+        g.startJam();
+        advance(10000);
+        g.stopJamTO();
+        TeamJam tj = g.getCurrentPeriod().getJam(1).getTeamJam(Team.ID_1);
+        tj.getFielding(FloorPosition.BLOCKER1).set(Fielding.NOT_FIELDED, true);
+
+        Sheet lineups = export(A4).getSheet("Lineups");
+        // blocker 1 skated short, the pivot is unknown
+        assertEquals("", text(lineups, 3, 10));
+        assertEquals("Skated short", comment(lineups, 3, 10));
+        assertEquals("", text(lineups, 3, 6));
+        assertEquals("Missed Skater number", comment(lineups, 3, 6));
+    }
+
+    @Test
+    public void testAnnotations() throws Exception {
+        Skater jammer = skater(t1, "12");
+        Skater blocker = skater(t1, "5");
+        t1.field(jammer, Role.JAMMER);
+        t1.field(blocker, Role.BLOCKER);
+        g.startJam();
+        advance(5000);
+        t1.set(Team.LEAD, true);
+        advance(10000);
+        t1.set(Team.TRIP_SCORE, 3);
+        penalty(blocker, 1, "C");
+        g.stopJamTO();
+        TeamJam tj = g.getCurrentPeriod().getJam(1).getTeamJam(Team.ID_1);
+        tj.set(TeamJam.SK_ANNOTATION, "sk note");
+        tj.set(TeamJam.LT_ANNOTATION, "lt note");
+        tj.getFirst(TeamJam.SCORING_TRIP).getNext().set(ScoringTrip.ANNOTATION, "trip note");
+        tj.getFielding(FloorPosition.BLOCKER1).set(Fielding.ANNOTATION, "fielding note");
+        blocker.getPenalty("1").set(Penalty.ANNOTATION, "penalty note");
+
+        Workbook wb = export(A4);
+        Sheet score = wb.getSheet("Score");
+        assertEquals("sk note", comment(score, 3, 0));
+        assertEquals("trip note", comment(score, 3, 7));
+        Sheet lineups = wb.getSheet("Lineups");
+        assertEquals("lt note", comment(lineups, 3, 0));
+        assertEquals("fielding note", comment(lineups, 3, 10));
+        // the blocker comes second on the roster: "12" sorts before "5"
+        assertEquals("penalty note", comment(wb.getSheet("Penalties"), 5, 1));
+    }
+
+    @Test
+    public void testInjuryContinuation() throws Exception {
+        g.set(com.carolinarollergirls.scoreboard.rules.Rule.INJURY_CONTINUATION, "true");
+        t1.set(Team.UNIFORM_COLOR, "Red");
+        Skater jammer = skater(t1, "12");
+        t1.field(jammer, Role.JAMMER);
+        g.startJam();
+        advance(5000);
+        t1.set(Team.LEAD, true);
+        advance(10000);
+        t1.set(Team.TRIP_SCORE, 4);
+        t1.set(Team.INJURY, true);
+        g.stopJamTO();
+        advance(30000);
+        g.set(Game.INJURY_CONTINUATION_UPCOMING, true);
+        g.startJam();
+        advance(20000);
+        g.stopJamTO();
+        advance(30000);
+        g.startJam();
+        advance(20000);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet score = wb.getSheet("Score");
+        // the continuation is written as INJ (with * for the team that kept lead); it still has its own jam number
+        // internally, so the next jam is 3 (see #954)
+        assertEquals("1", text(score, 3, 0));
+        assertEquals("X", text(score, 3, 5));
+        assertEquals("INJ*", text(score, 4, 0));
+        assertEquals("INJ", text(score, 4, 19));
+        assertEquals("3", text(score, 5, 0));
+        assertEquals("INJ", text(wb.getSheet("Game Clock"), 10, 3));
+    }
+
+    @Test
+    public void testLineupsStarPass() throws Exception {
+        Skater jammer = skater(t1, "12");
+        Skater pivot = skater(t1, "34");
+        Skater blocker = skater(t1, "5");
+        t1.field(jammer, Role.JAMMER);
+        t1.field(pivot, Role.PIVOT);
+        t1.field(blocker, Role.BLOCKER);
+        g.startJam();
+        advance(20000);
+        t1.set(Team.STAR_PASS, true);
+        advance(20000);
+        g.stopJamTO();
+
+        Sheet lineups = export(A4).getSheet("Lineups");
+        // jam row as fielded
+        assertEquals("", text(lineups, 3, 1));
+        assertEquals("34", text(lineups, 3, 6));
+        assertEquals("5", text(lineups, 3, 10));
+        // star pass row: no pivot any more, the old jammer in the pivot's place, the blockers again
+        assertEquals("X", text(lineups, 4, 1));
+        assertEquals("12", text(lineups, 4, 6));
+        assertEquals("5", text(lineups, 4, 10));
+        // the other team has no star pass row of its own
+        assertEquals("", text(lineups, 4, 27));
+    }
+
+    @Test
+    public void testPenaltiesPeriod2() throws Exception {
+        Skater s = skater(t1, "7");
+        Skater s2 = skater(t2, "8");
+        g.startJam();
+        advance(10000);
+        penalty(s, 1, "X");
+        g.getClock(Clock.ID_PERIOD).setTime(0);
+        g.stopJamTO();
+        g.getClock(Clock.ID_INTERMISSION).setTime(0);
+        g.startJam();
+        advance(10000);
+        penalty(s, 2, "P");
+        penalty(s2, 1, "B");
+        penalty(s, 10, "C");  // beyond the 9 penalties the sheet has room for
+        penalty(s2, 0, "RE"); // removal: not on the statsbook
+        g.stopJamTO();
+
+        Sheet pen = export(A4).getSheet("Penalties");
+        assertEquals("X", text(pen, 3, 1));
+        assertEquals("1", text(pen, 4, 1));
+        // period 2 is 28 columns to the right
+        assertEquals("", text(pen, 3, 2));
+        assertEquals("P", text(pen, 3, 30));
+        assertEquals("1", text(pen, 4, 30));
+        assertEquals("B", text(pen, 3, 44));
+        assertEquals("", text(pen, 3, 38));
+        assertEquals("", text(pen, 3, 53));
+    }
+
+    @Test
+    public void testTimeoutsPeriod2() throws Exception {
+        t1.set(Team.UNIFORM_COLOR, "Red");
+        g.startJam();
+        advance(30000);
+        g.stopJamTO();
+        t1.execute(Team.TIMEOUT);
+        advance(60000);
+        g.stopJamTO();
+        playPeriod();
+        // period 2: an official timeout, then a team timeout
+        g.getClock(Clock.ID_INTERMISSION).setTime(0);
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        g.execute(Game.OFFICIAL_TIMEOUT);
+        advance(60000);
+        g.stopJamTO();
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        t1.execute(Team.TIMEOUT);
+        advance(60000);
+        g.stopJamTO();
+
+        Sheet clock = export(A4).getSheet("Game Clock");
+        assertEquals("29:30", text(clock, 4, 3));
+        // period 2: team 1's timeout from period 1 crossed off, the new one next to it
+        assertEquals("X", text(clock, 55, 3));
+        assertEquals("28:00", text(clock, 55, 4));
+        assertEquals("", text(clock, 55, 5));
+        // events in the period 2 jam rows
+        assertEquals("OFF", text(clock, 61, 3));
+        assertEquals("29:00", text(clock, 61, 4));
+        assertEquals("TO", text(clock, 62, 3));
+        assertEquals("Red; 28:00", text(clock, 62, 4));
+    }
+
+    @Test
+    public void testBoxCodes() throws Exception {
+        Skater a = skater(t1, "5");
+        Skater b = skater(t1, "6");
+        Skater c = skater(t1, "7");
+        t1.field(a, Role.BLOCKER);
+        t1.field(b, Role.BLOCKER);
+        g.startJam();
+        advance(10000);
+        a.setPenaltyBox(true); // in and out during the jam
+        b.setPenaltyBox(true); // in during the jam, out in the next one
+        advance(30000);
+        a.setPenaltyBox(false);
+        advance(10000);
+        g.stopJamTO();
+        advance(30000);
+        // b is fielded again as they're still in the box; the PLT hasn't moved on yet, so name the jam
+        t1.field(c, Role.BLOCKER, t1.getRunningOrUpcomingTeamJam());
+        g.startJam();
+        advance(10000);
+        b.setPenaltyBox(false);
+        advance(10000);
+        g.stopJamTO();
+        // c marked "sit for 3" without an injury call
+        c.getFielding(g.getCurrentPeriod().getJam(2).getTeamJam(Team.ID_1)).set(Fielding.SIT_FOR_3, true);
+
+        Workbook wb = export(A4);
+        Sheet lineups = wb.getSheet("Lineups");
+        assertEquals("5", text(lineups, 3, 10));
+        assertEquals("+", text(lineups, 3, 11));
+        assertEquals("6", text(lineups, 3, 14));
+        assertEquals("-", text(lineups, 3, 15));
+        assertEquals("6", text(lineups, 4, 14));
+        assertEquals("$", text(lineups, 4, 15));
+        assertEquals("7", text(lineups, 4, 10));
+        assertEquals("3", text(lineups, 4, 11));
+        // a 3 alone isn't an injury: no INJ on Game Clock
+        assertEquals("", text(wb.getSheet("Game Clock"), 11, 3));
+    }
+
+    @Test
+    public void testTrackerHeaders() throws Exception {
+        Official plt1 = official(Game.NSO, Official.ROLE_PLT, "Tracker One");
+        plt1.set(Official.P1_TEAM, t1);
+        Official plt2 = official(Game.NSO, Official.ROLE_PLT, "Tracker Two");
+        plt2.set(Official.P1_TEAM, t2);
+        Official pbt = official(Game.NSO, Official.ROLE_PBT, "Box Timer");
+        pbt.set(Official.P1_TEAM, t2);
+        playPeriod();
+        playPeriod();
+
+        Workbook wb = export(A4);
+        // both PLTs track penalties, in no particular order
+        String pt = text(wb.getSheet("Penalties"), 0, 13);
+        assertTrue(pt, "Tracker One / Tracker Two".equals(pt) || "Tracker Two / Tracker One".equals(pt));
+        assertEquals(pt, text(wb.getSheet("Penalties"), 0, 41));
+        // and each tracks the lineups of their team; they don't swap at halftime
+        Sheet lineups = wb.getSheet("Lineups");
+        assertEquals("Tracker One", text(lineups, 0, 15));
+        assertEquals("Tracker Two", text(lineups, 0, 41));
+        assertEquals("Tracker One", text(lineups, 42, 15));
+        assertEquals("Tracker Two", text(lineups, 42, 41));
+        Sheet box = wb.getSheet("Penalty Box");
+        assertEquals("", text(box, 0, 11));
+        assertEquals("Box Timer", text(box, 0, 28));
+        assertEquals("Box Timer", text(box, 43, 28));
+    }
+
+    @Test
+    public void testOfficialReviews() throws Exception {
+        t1.set(Team.TEAM_NAME, "Home");
+        t2.set(Team.TEAM_NAME, "Away");
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        // team 1's review is lost
+        t1.execute(Team.OFFICIAL_REVIEW);
+        advance(45000);
+        g.getCurrentTimeout().set(Timeout.OR_REQUEST, "missed points");
+        g.getCurrentTimeout().set(Timeout.OR_RESULT, "upheld");
+        g.stopJamTO();
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        // team 2 retains their review and uses it again; a team can only retain once per period
+        t2.execute(Team.OFFICIAL_REVIEW);
+        advance(30000);
+        g.getCurrentTimeout().set(Timeout.RETAINED_REVIEW, true);
+        g.stopJamTO();
+        t2.execute(Team.OFFICIAL_REVIEW);
+        advance(15000);
+        g.getCurrentTimeout().set(Timeout.RETAINED_REVIEW, true);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet clock = wb.getSheet("Game Clock");
+        // a lost review is followed by an X in the second review column
+        assertEquals("29:00", text(clock, 4, 6));
+        assertEquals("X", text(clock, 4, 7));
+        assertEquals("28:00", text(clock, 6, 6));
+        assertEquals("28:00", text(clock, 6, 7));
+        Sheet reviews = wb.getSheet("Official Reviews");
+        assertEquals(t1.get(Team.FULL_NAME), text(reviews, 3, 1));
+        assertEquals("1", text(reviews, 3, 4));
+        assertEquals("29:00", text(reviews, 3, 6));
+        assertEquals("0:45", text(reviews, 3, 8));
+        assertEquals("NO", text(reviews, 3, 10));
+        assertEquals("missed points", text(reviews, 4, 1));
+        assertEquals("upheld", text(reviews, 5, 1));
+        assertEquals(t2.get(Team.FULL_NAME), text(reviews, 6, 1));
+        assertEquals("2", text(reviews, 6, 4));
+        assertEquals("YES", text(reviews, 6, 10));
+        assertEquals(t2.get(Team.FULL_NAME), text(reviews, 9, 1));
+        assertEquals("0:15", text(reviews, 9, 8));
+        assertEquals("NO", text(reviews, 9, 10));
+        assertEquals("", text(reviews, 12, 1));
+        assertEquals("1:30", text(reviews, 15, 9));
+        // period 2 wasn't played
+        assertEquals("", text(reviews, 20, 1));
+        assertEquals("", text(reviews, 32, 9));
+    }
+
+    @Test
+    public void testOfficialReviewUnknownLength() throws Exception {
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        t1.execute(Team.OFFICIAL_REVIEW);
+        advance(30000);
+        g.stopJamTO();
+        // as when the review was ended late, after the period clock had started again
+        g.getCurrentPeriod().getAll(Period.TIMEOUT).iterator().next().set(Timeout.DURATION, 0L);
+
+        Sheet reviews = export(A4).getSheet("Official Reviews");
+        assertEquals("unknown", text(reviews, 3, 8));
+        assertEquals("unknown", text(reviews, 15, 9));
+    }
+
+    @Test
+    public void testExpulsionText() throws Exception {
+        Skater s = skater(t1, "7");
+        Skater coach = skater(t2, "");
+        coach.set(Skater.NAME, "Coach");
+        coach.set(Skater.FLAGS, "BC");
+        g.startJam();
+        advance(10000);
+        penalty(s, 1, "B");
+        penalty(s, 0, "B");
+        penalty(coach, 0, "X");
+        g.stopJamTO();
+        g.get(Game.EXPULSION, s.getPenalty("0").getId()).set(Expulsion.EXTRA_INFO, "to the head");
+        g.get(Game.EXPULSION, coach.getPenalty("0").getId()).set(Expulsion.EXTRA_INFO, "unsporting");
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        String skaterText = t1.get(Team.DISPLAY_NAME) + " #7 Period 1 Jam 1 for " + verbalCue("B") + ". to the head";
+        String coachText =
+            t2.get(Team.DISPLAY_NAME) + " non-skater Coach Period 1 Jam 1 for " + verbalCue("X") + ". unsporting";
+        // in no particular order
+        if (skaterText.equals(text(igrf, 40, 0))) {
+            assertEquals(coachText, text(igrf, 42, 0));
+        } else {
+            assertEquals(coachText, text(igrf, 40, 0));
+            assertEquals(skaterText, text(igrf, 42, 0));
+        }
+    }
+
+    @Test
+    public void testSuspension() throws Exception {
+        Skater a = skater(t1, "7");
+        Skater b = skater(t2, "8");
+        g.startJam();
+        advance(10000);
+        penalty(a, 1, "B");
+        penalty(a, 0, "B");
+        penalty(b, 1, "X");
+        penalty(b, 0, "X");
+        g.stopJamTO();
+        g.get(Game.EXPULSION, a.getPenalty("0").getId()).set(Expulsion.SUSPENSION, true);
+        g.get(Game.EXPULSION, a.getPenalty("0").getId()).set(Expulsion.EXTRA_INFO, "to the head");
+        g.set(Game.SUSPENSIONS_SERVED, "Team 1 #12");
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        assertEquals("YES", text(igrf, 6, 11));
+        assertEquals("Team 1 #12", text(igrf, 39, 4));
+        // the expulsions in no particular order, each with its own suspension box
+        int susp = text(igrf, 40, 0).endsWith(" to the head") ? 40 : 42;
+        assertTrue(text(igrf, susp, 0), text(igrf, susp, 0).endsWith(" to the head"));
+        assertEquals("YES", text(igrf, susp, 11));
+    }
+
+    @Test
+    public void testCaptainsOnGameClock() throws Exception {
+        Skater c1 = skater(t1, "1");
+        c1.set(Skater.NAME, "Captain One");
+        c1.set(Skater.FLAGS, "C");
+        Skater a1 = skater(t1, "2");
+        a1.set(Skater.NAME, "Alt One");
+        a1.set(Skater.FLAGS, "A");
+        Skater a2 = skater(t2, "3");
+        a2.set(Skater.NAME, "Bench Alt");
+        a2.set(Skater.FLAGS, "BA");
+
+        Workbook wb = export(A4);
+        Sheet clock = wb.getSheet("Game Clock");
+        assertEquals("Captain One", text(clock, 4, 1));
+        assertEquals("Alt One", text(clock, 5, 1));
+        assertEquals("", text(clock, 6, 1));
+        assertEquals("Bench Alt", text(clock, 7, 1));
+        // period 2 takes them from period 1
+        FormulaEvaluator eval = wb.getCreationHelper().createFormulaEvaluator();
+        assertEquals("Captain One", eval.evaluate(clock.getRow(55).getCell(1)).getStringValue());
+        assertEquals("Alt One", eval.evaluate(clock.getRow(56).getCell(1)).getStringValue());
+        assertEquals("Bench Alt", eval.evaluate(clock.getRow(58).getCell(1)).getStringValue());
+    }
+
+    @Test
+    public void testTooManySkaters() throws Exception {
+        g.startJam();
+        for (int i = 10; i < 31; i++) { penalty(skater(t1, String.valueOf(i)), 1, "X"); }
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // 20 rows on the roster; the rest is left off
+        assertEquals("10", text(igrf, 13, 1));
+        assertEquals("29", text(igrf, 32, 1));
+        assertEquals("Section 2. SCORE & PENALTIES (Complete DURING or IMMEDIATELY AFTER game)", text(igrf, 33, 0));
+        assertEquals("", text(igrf, 33, 1));
+        Sheet pen = wb.getSheet("Penalties");
+        assertEquals("X", text(pen, 41, 1));
+        assertEquals("Non-Skater Expulsions", text(pen, 43, 0));
+        assertEquals("", text(pen, 43, 1));
+    }
+
+    @Test
+    public void testTooManyNsos() throws Exception {
+        for (int i = 1; i <= 20; i++) { official(Game.NSO, Official.ROLE_JT, "NSO " + i); }
+
+        Sheet igrf = export(A4).getSheet("IGRF");
+        // 19 rows for NSOs; the rest is left off and the head referee's row stays
+        assertEquals(Official.ROLE_JT, text(igrf, 78, 0));
+        assertEquals(Official.ROLE_HR, text(igrf, 79, 0));
+        assertEquals("", text(igrf, 79, 2));
+    }
+
+    @Test
+    public void testUsLetter() throws Exception {
+        t1.set(Team.TEAM_NAME, "Home Team");
+        Skater s = skater(t1, "7");
+        t1.field(s, Role.JAMMER);
+        g.startJam();
+        advance(10000);
+        t1.set(Team.LEAD, true);
+        penalty(s, 1, "X");
+        g.stopJamTO();
+
+        Workbook wb = export(LETTER);
+        assertEquals("Home Team", text(wb.getSheet("IGRF"), 10, 1));
+        assertEquals("7", text(wb.getSheet("IGRF"), 13, 1));
+        assertEquals("7", text(wb.getSheet("Score"), 3, 1));
+        assertEquals("X", text(wb.getSheet("Score"), 3, 3));
+        assertEquals("X", text(wb.getSheet("Penalties"), 3, 1));
+        assertEquals("10", text(wb.getSheet("Game Clock"), 10, 1));
+    }
+
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
     // workbook in two threads at once
     private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
@@ -541,4 +1389,20 @@ public class StatsbookExporterTests {
         File f = new File(dir.getRoot(), "html/game-data/xlsx/" + g.getFilename() + ".xlsx");
         return WorkbookFactory.create(f);
     }
+
+    // a period with one jam, ending at the end of the period
+    private void playPeriod() {
+        g.getClock(Clock.ID_INTERMISSION).setTime(0);
+        g.startJam();
+        advance(10000);
+        g.getClock(Clock.ID_PERIOD).setTime(0);
+        g.stopJamTO();
+    }
+
+    private static String comment(Sheet sheet, int row, int col) {
+        Cell c = sheet.getRow(row).getCell(col);
+        return c == null || c.getCellComment() == null ? "" : c.getCellComment().getString().getString();
+    }
+
+    private String verbalCue(String code) { return g.get(Game.PENALTY_CODE, code).getVerbalCues().get(0); }
 }
