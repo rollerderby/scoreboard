@@ -45,6 +45,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.Role;
 import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
 import com.carolinarollergirls.scoreboard.core.interfaces.Skater;
 import com.carolinarollergirls.scoreboard.core.interfaces.Team;
+import com.carolinarollergirls.scoreboard.event.Child;
 
 public class StatsbookExporterTests {
     private static final String A4 = "wftda-statsbook-full-A4.xlsx";
@@ -289,6 +290,60 @@ public class StatsbookExporterTests {
         assertEquals("Head Ref", imported.get(Game.HEAD_REF).get(Official.NAME));
     }
 
+    @Test
+    public void testTooManyRefs() throws Exception {
+        for (int i = 1; i <= 3; i++) { official(Game.NSO, Official.ROLE_SK, "NSO " + i); }
+        g.set(Game.HEAD_REF, official(Game.REF, Official.ROLE_HR, "Head Ref"));
+        for (int i = 1; i <= 8; i++) { official(Game.REF, Official.ROLE_OPR, "Ref " + i); }
+        Official jr = official(Game.REF, Official.ROLE_JR, "Jammer Ref");
+        jr.set(Official.P1_TEAM, t1);
+        g.startJam();
+        advance(10000);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // 7 rows below the head referee; the other 2 referees go into the empty rows right above it
+        assertEquals("Head Ref", text(igrf, 79, 2));
+        assertTrue(text(igrf, 62, 2), text(igrf, 62, 2).startsWith("NSO "));
+        assertEquals("", text(igrf, 76, 2));
+        int refs = 0;
+        for (int row = 77; row <= 86; row++) {
+            if (row != 79 && !"".equals(text(igrf, row, 2))) { refs++; }
+        }
+        assertEquals(9, refs);
+        // the blank's layout is unchanged
+        assertTrue(text(igrf, 87, 0), text(igrf, 87, 0).startsWith("Positions may be left blank"));
+        assertEquals("=A56", text(igrf, 88, 0));
+        assertEquals("IGRF!$A$1:$M$90", wb.getPrintArea(wb.getSheetIndex(igrf)));
+        assertEquals("Jammer Ref", text(wb.getSheet("Score"), 0, 14));
+    }
+
+    @Test
+    public void testTooManyRefsAndNsos() throws Exception {
+        for (int i = 1; i <= 19; i++) { official(Game.NSO, Official.ROLE_SK, "NSO " + i); }
+        g.set(Game.HEAD_REF, official(Game.REF, Official.ROLE_HR, "Head Ref"));
+        for (int i = 1; i <= 8; i++) { official(Game.REF, Official.ROLE_OPR, "Ref " + i); }
+        Official jr = official(Game.REF, Official.ROLE_JR, "Jammer Ref");
+        jr.set(Official.P1_TEAM, t1);
+        g.startJam();
+        advance(10000);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // no empty rows above the head referee: 2 referees are left out, the jammer referee is still on the Score sheet
+        assertTrue(text(igrf, 78, 2), text(igrf, 78, 2).startsWith("NSO "));
+        assertEquals("Head Ref", text(igrf, 79, 2));
+        assertTrue(text(igrf, 87, 0), text(igrf, 87, 0).startsWith("Positions may be left blank"));
+        int missing = 0;
+        for (String l : log) {
+            if (l.contains("no room on the IGRF for referee")) { missing++; }
+        }
+        assertEquals(2, missing);
+        assertEquals("Jammer Ref", text(wb.getSheet("Score"), 0, 14));
+    }
+
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
     // workbook in two threads at once
     private static void waitForBlankCheck(ScoreBoard sb) throws InterruptedException {
@@ -336,5 +391,13 @@ public class StatsbookExporterTests {
         Penalty p = new PenaltyImpl(s, number);
         s.add(Skater.PENALTY, p);
         p.set(Penalty.CODE, code);
+    }
+
+    private Official official(Child<Official> type, String role, String name) {
+        Official o = new OfficialImpl(g, UUID.randomUUID().toString(), type);
+        g.add(type, o);
+        o.set(Official.ROLE, role);
+        o.set(Official.NAME, name);
+        return o;
     }
 }

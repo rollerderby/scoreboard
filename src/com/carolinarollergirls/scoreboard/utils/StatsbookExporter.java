@@ -362,6 +362,7 @@ public final class StatsbookExporter extends Thread {
 
             if (++rowId > 78) { break; } // we ran over the end of the table space
         }
+        firstFreeNsoRow = rowId;
     }
 
     private void fillRefs(Sheet igrf) {
@@ -374,9 +375,20 @@ public final class StatsbookExporter extends Thread {
                 return o1.compareTo(o2);
             }
         });
+        int others = refs.size() - (refs.contains(game.get(Game.HEAD_REF)) ? 1 : 0);
+        // 7 rows below the head referee; further referees go into the empty rows right above it
+        int aboveRow = 79 - Math.min(Math.max(others - 7, 0), 79 - firstFreeNsoRow);
         int rowId = 79;
         for (Official o : refs) {
-            fillOfficialRow(igrf.getRow(o == game.get(Game.HEAD_REF) ? 79 : ++rowId), o);
+            if (o == game.get(Game.HEAD_REF)) {
+                fillOfficialRow(igrf.getRow(79), o);
+            } else if (rowId < 86) {
+                fillOfficialRow(igrf.getRow(++rowId), o);
+            } else if (aboveRow < 79) {
+                fillOfficialRow(igrf.getRow(aboveRow++), o);
+            } else {
+                Logger.printMessage("Statsbook export: no room on the IGRF for referee " + o.get(Official.NAME));
+            }
 
             if (Official.ROLE_JR.equals(o.get(Official.ROLE))) {
                 Team t = o.get(Official.P1_TEAM);
@@ -386,8 +398,6 @@ public final class StatsbookExporter extends Thread {
                     jr[1][o.get(Official.SWAP) ? 1 - tId : tId] = o.get(Official.NAME);
                 }
             }
-
-            if (rowId > 86) { break; }
         }
     }
 
@@ -884,6 +894,7 @@ public final class StatsbookExporter extends Thread {
     // Officials names for filling sheet headers
     private String pt = "";
     private List<Expulsion> moreExpulsions = new ArrayList<>();
+    private int firstFreeNsoRow = 60;
     private String[][] sk = {{"", ""}, {"", ""}};
     private String[][] jr = {{"", ""}, {"", ""}};
     private String[][] lt = {{"", ""}, {"", ""}};
