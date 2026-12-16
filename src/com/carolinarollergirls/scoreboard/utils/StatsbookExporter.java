@@ -31,6 +31,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
@@ -761,6 +762,9 @@ public final class StatsbookExporter extends Thread {
         Cell cell = row.getCell(col);
         if (values.size() > 1) {
             cell.setCellFormula(values.stream().map(String::valueOf).collect(Collectors.joining("+")));
+            // the cell is left with a stored result of 0, which a program that doesn't recalculate on load
+            // (LibreOffice) shows - drop it, so the formula is calculated when the file is opened
+            if (((XSSFCell) cell).getCTCell().isSetV()) { ((XSSFCell) cell).getCTCell().unsetV(); }
         } else if (values.size() == 1) {
             cell.setCellValue(values.get(0));
         }

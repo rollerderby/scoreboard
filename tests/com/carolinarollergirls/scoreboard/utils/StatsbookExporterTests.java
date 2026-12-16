@@ -1,6 +1,7 @@
 package com.carolinarollergirls.scoreboard.utils;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -15,6 +16,7 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.After;
 import org.junit.Before;
@@ -121,6 +123,23 @@ public class StatsbookExporterTests {
         t1.set(Team.TRIP_SCORE, 2);
         g.stopJamTO();
 
+        advance(30000);
+        // team 1's jammer scores on the initial trip and nothing on the next one
+        g.startJam();
+        advance(15000);
+        t1.set(Team.TRIP_SCORE, 4);
+        t1.execute(Team.ADD_TRIP);
+        advance(15000);
+        g.stopJamTO();
+        advance(30000);
+        // team 2's jammer scores on 11 trips after the initial one: trip 10 and later share the last column
+        g.startJam();
+        for (int i = 0; i < 11; i++) {
+            t2.execute(Team.ADD_TRIP);
+            t2.set(Team.TRIP_SCORE, 4);
+        }
+        g.stopJamTO();
+
         Sheet score = export(A4).getSheet("Score");
         assertEquals("X", text(score, 3, 25));
         assertEquals("4 + NI", text(score, 3, 26));
@@ -132,6 +151,11 @@ public class StatsbookExporterTests {
         FormulaEvaluator eval = score.getWorkbook().getCreationHelper().createFormulaEvaluator();
         assertEquals(4.0, eval.evaluate(score.getRow(3).getCell(36)).getNumberValue(), 0.0);
         assertEquals(5.0, eval.evaluate(score.getRow(4).getCell(17)).getNumberValue(), 0.0);
+        // sums in a trip cell have no stored result, so they're calculated when the file is opened
+        assertEquals("=4+0", text(score, 5, 7));
+        assertFalse(((XSSFCell) score.getRow(5).getCell(7)).getCTCell().isSetV());
+        assertEquals("=4+4+4", text(score, 6, 34));
+        assertFalse(((XSSFCell) score.getRow(6).getCell(34)).getCTCell().isSetV());
     }
 
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
