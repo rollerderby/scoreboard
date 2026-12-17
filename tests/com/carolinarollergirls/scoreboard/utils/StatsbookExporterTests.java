@@ -93,6 +93,7 @@ public class StatsbookExporterTests {
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         ScoreBoardClock.getInstance().start(false);
         GameImpl.setQuickClockThreshold(1000L);
         BasePath.set(oldBasePath);
@@ -1279,6 +1280,7 @@ public class StatsbookExporterTests {
         BasePath.set(oldBasePath);
         assertEquals(blank, "", g.get(Game.EXPORT_BLOCKED_BY));
         File f = new File(dir.getRoot(), "html/game-data/xlsx/" + g.getFilename() + ".xlsx");
+        sb.close();
         return WorkbookFactory.create(f);
     }
 
