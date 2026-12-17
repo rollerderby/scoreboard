@@ -14,11 +14,14 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellCopyPolicy;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.ClientAnchor;
@@ -31,6 +34,9 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFCell;
+import org.apache.poi.xssf.usermodel.XSSFRow;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
@@ -112,6 +118,7 @@ public final class StatsbookExporter extends Thread {
                 in.close();
 
                 countJamRows();
+                synchronized (coreLock) { addJamRows(); }
 
                 synchronized (coreLock) { fillIgrfAndPenalties(); }
                 synchronized (coreLock) {
@@ -143,6 +150,67 @@ public final class StatsbookExporter extends Thread {
             jamRows[period] = row - startRow;
             row += 4;
         }
+    }
+
+    // a period with more jams and star passes than the blank statsbook has rows for gets more rows, as one would add
+    // them in Excel: inserted above the period's last row, so the formulas' ranges over the period grow with them
+    private void addJamRows() {
+        int firstRow = 3;
+        for (int pn = 0; pn < 2 && pn < game.getCurrentPeriodNumber(); pn++) {
+            int extra = rowsNeeded(game.get(Game.PERIOD, pn + 1)) - jamRows[pn];
+            if (extra > 0) {
+                int lastRow = firstRow + jamRows[pn] - 1;
+                insertJamRows(wb, lastRow, extra);
+                Logger.printMessage("Statsbook export: added " + extra + " row(s) to period " + (pn + 1));
+                jamRows[pn] += extra;
+            }
+            firstRow += jamRows[pn] + 4;
+        }
+    }
+
+    /** Inserts rows above the given row (a period's last jam row) on the Score, Lineups and OS Offset sheets. */
+    static void insertJamRows(Workbook wb, int lastRow, int extra) {
+        String[] names = {"Score", "Lineups", "OS Offset"};
+        // the sheets refer to each other row by row - move them all before filling the new rows
+        for (String name : names) {
+            Sheet sheet = wb.getSheet(name);
+            sheet.shiftRows(lastRow, sheet.getLastRowNum(), extra, true, false);
+        }
+        for (String name : names) {
+            XSSFSheet sheet = (XSSFSheet) wb.getSheet(name);
+            XSSFRow template = sheet.getRow(lastRow - 1);
+            for (int i = 0; i < extra; i++) {
+                sheet.createRow(lastRow + i).copyRowFrom(template, new CellCopyPolicy());
+            }
+            // the moved last row still refers to the row that used to be above it - copy the formulas again
+            // (copying replaces the cells, so keep its styles)
+            XSSFRow moved = sheet.getRow(lastRow + extra);
+            Map<Integer, CellStyle> styles = new HashMap<>();
+            for (Cell cell : moved) { styles.put(cell.getColumnIndex(), cell.getCellStyle()); }
+            moved.copyRowFrom(template, new CellCopyPolicy.Builder().mergedRegions(false).build());
+            for (Cell cell : moved) {
+                if (styles.containsKey(cell.getColumnIndex())) { cell.setCellStyle(styles.get(cell.getColumnIndex())); }
+            }
+            for (int r = lastRow; r <= lastRow + extra; r++) {
+                for (Cell cell : sheet.getRow(r)) {
+                    // copies get the value 0 - drop it as the blank has none, or a program that doesn't
+                    // recalculate on load (LibreOffice) shows 0
+                    if (cell.getCellType() == CellType.FORMULA && ((XSSFCell) cell).getCTCell().isSetV()) {
+                        ((XSSFCell) cell).getCTCell().unsetV();
+                    }
+                }
+            }
+        }
+    }
+
+    private int rowsNeeded(Period p) {
+        int rows = 0;
+        if (p.getCurrentJam().getPeriod() != p) { return 0; } // period has no jams
+        for (int jn = 1; jn <= p.getCurrentJamNumber(); jn++) {
+            Jam jam = p.getJam(jn);
+            if (jam != null) { rows += jam.get(Jam.STAR_PASS) ? 2 : 1; }
+        }
+        return rows;
     }
 
     private void fillIgrfAndPenalties() {
@@ -210,7 +278,9 @@ public final class StatsbookExporter extends Thread {
         int lastExpRow = 45;
         boolean hasOrExpIndicators = false;
 
-        if ("Offical Reviews".equals(igrf.getRow(44).getCell(0).getStringCellValue())) {
+        // older statsbooks spell it "Offical"
+        String orLabel = igrf.getRow(44).getCell(0).getStringCellValue();
+        if ("Official Reviews".equals(orLabel) || "Offical Reviews".equals(orLabel)) {
             lastExpRow = 43;
             hasOrExpIndicators = true;
         }
@@ -226,12 +296,13 @@ public final class StatsbookExporter extends Thread {
             hasSuspension = hasSuspension || e.get(Expulsion.SUSPENSION);
             row = igrf.getRow(rowId);
             row.getCell(0).setCellValue(e.get(Expulsion.INFO) + " " + e.get(Expulsion.EXTRA_INFO));
-            row.getCell(11).setCellValue(e.get(Expulsion.SUSPENSION) ? "YES" : "NO");
+            // an unchecked suspension may not be decided yet - leave "YES | NO" for the officials
+            if (e.get(Expulsion.SUSPENSION)) { row.getCell(11).setCellValue("YES"); }
 
             rowId += 2;
             if (rowId > lastExpRow) { break; } // no more space
         }
-        igrf.getRow(6).getCell(11).setCellValue(hasSuspension ? "YES" : "NO");
+        if (hasSuspension) { igrf.getRow(6).getCell(11).setCellValue("YES"); }
 
         if (hasOrExpIndicators) {
             row = igrf.getRow(44);
@@ -321,6 +392,9 @@ public final class StatsbookExporter extends Thread {
                 return o1.compareTo(o2);
             }
         });
+        int others = refs.size() - (refs.contains(game.get(Game.HEAD_REF)) ? 1 : 0);
+        // 7 rows below the head referee; add more above the last one, which closes the table
+        if (others > 7) { insertRows(igrf, 86, others - 7); }
         int rowId = 79;
         for (Official o : refs) {
             fillOfficialRow(igrf.getRow(o == game.get(Game.HEAD_REF) ? 79 : ++rowId), o);
@@ -333,8 +407,17 @@ public final class StatsbookExporter extends Thread {
                     jr[1][o.get(Official.SWAP) ? 1 - tId : tId] = o.get(Official.NAME);
                 }
             }
+        }
+    }
 
-            if (rowId > 86) { break; }
+    /** Inserts rows at the given row, formatted like the row above it. */
+    private static void insertRows(Sheet sheet, int rowId, int count) {
+        sheet.shiftRows(rowId, sheet.getLastRowNum(), count, true, false);
+        Row template = sheet.getRow(rowId - 1);
+        for (int i = 0; i < count; i++) {
+            Row row = sheet.createRow(rowId + i);
+            row.setHeight(template.getHeight());
+            for (Cell c : template) { row.createCell(c.getColumnIndex()).setCellStyle(c.getCellStyle()); }
         }
     }
 
@@ -593,15 +676,15 @@ public final class StatsbookExporter extends Thread {
         if (initialTrip.getScore() == 0) {
             return initialTrip;
         } else if (!initialTrip.hasNext()) {
-            setCell(initialRow, initialCol + 1, String.valueOf(initialTrip.getScore()) + " + NI");
-            setCell(initialRow, initialCol + 10, initialTrip.getScore()); // Jam total formula has to be overwritten
+            // the comment keeps NI from being unmarked as an oversight
+            setCell(initialRow, initialCol + 1, initialTrip.getScore(), initialTrip.getScore() + " + NI");
+            // the blank's jam total ignores the trips when NI is marked
+            setCell(initialRow, initialCol + 10, initialTrip.getScore());
             return initialTrip;
         } else {
             ScoringTrip firstScoringTrip = initialTrip.getNext();
             if (initialTrip.isAfterSP() != firstScoringTrip.isAfterSP()) {
-                setCell(initialRow, initialCol + 1, String.valueOf(initialTrip.getScore()) + " + SP");
-                setCell(initialRow, initialCol + 10, initialTrip.getScore()); // Jam total formula has to be
-                                                                              // overwritten
+                setCell(initialRow, initialCol + 1, initialTrip.getScore());
                 return initialTrip;
             } else {
                 List<Integer> points = Arrays.asList(initialTrip.getScore(), firstScoringTrip.getScore());
@@ -752,6 +835,8 @@ public final class StatsbookExporter extends Thread {
     private void setCell(Row row, int col, double value) { setCell(row, col, value, ""); }
     private void setCell(Row row, int col, double value, String comment) {
         Cell cell = row.getCell(col);
+        // a value on a formula cell only replaces the cached result - drop the formula
+        if (cell.getCellType() == CellType.FORMULA) { cell.removeFormula(); }
         cell.setCellValue(value);
         setComment(cell, comment);
     }
@@ -759,6 +844,10 @@ public final class StatsbookExporter extends Thread {
         Cell cell = row.getCell(col);
         if (values.size() > 1) {
             cell.setCellFormula(values.stream().map(String::valueOf).collect(Collectors.joining("+")));
+            // store the result as well - Excel and LibreOffice show a stored 0 instead of calculating the formula
+            int sum = 0;
+            for (int v : values) { sum += v; }
+            cell.setCellValue(sum);
         } else if (values.size() == 1) {
             cell.setCellValue(values.get(0));
         }
