@@ -321,6 +321,9 @@ public final class StatsbookExporter extends Thread {
                 return o1.compareTo(o2);
             }
         });
+        int others = refs.size() - (refs.contains(game.get(Game.HEAD_REF)) ? 1 : 0);
+        // 7 rows below the head referee; add more above the last one, which closes the table
+        if (others > 7) { insertRows(igrf, 86, others - 7); }
         int rowId = 79;
         for (Official o : refs) {
             fillOfficialRow(igrf.getRow(o == game.get(Game.HEAD_REF) ? 79 : ++rowId), o);
@@ -333,8 +336,17 @@ public final class StatsbookExporter extends Thread {
                     jr[1][o.get(Official.SWAP) ? 1 - tId : tId] = o.get(Official.NAME);
                 }
             }
+        }
+    }
 
-            if (rowId > 86) { break; }
+    /** Inserts rows at the given row, formatted like the row above it. */
+    private static void insertRows(Sheet sheet, int rowId, int count) {
+        sheet.shiftRows(rowId, sheet.getLastRowNum(), count, true, false);
+        Row template = sheet.getRow(rowId - 1);
+        for (int i = 0; i < count; i++) {
+            Row row = sheet.createRow(rowId + i);
+            row.setHeight(template.getHeight());
+            for (Cell c : template) { row.createCell(c.getColumnIndex()).setCellStyle(c.getCellStyle()); }
         }
     }
 
