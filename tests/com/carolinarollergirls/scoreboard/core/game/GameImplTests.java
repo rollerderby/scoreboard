@@ -102,6 +102,7 @@ public class GameImplTests {
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         checkPeriodJamInvariants();
         ScoreBoardClock.getInstance().start(false);
         GameImpl.setQuickClockThreshold(1000L);

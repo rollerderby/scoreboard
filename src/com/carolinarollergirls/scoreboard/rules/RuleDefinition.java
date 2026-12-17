@@ -29,6 +29,12 @@ public abstract class RuleDefinition extends ScoreBoardEventProviderImpl<RuleDef
 
     public abstract boolean isValueValid(String v);
 
+    // the definitions are static, all scoreboards in the JVM use the same ones
+    @Override
+    protected boolean isShared() {
+        return true;
+    }
+
     public void setParent(Rulesets p) {
         parent = p;
         scoreBoard = parent.getScoreBoard();

@@ -65,6 +65,7 @@ public class MediaImplTests {
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         BasePath.set(oldDir);
     }
 

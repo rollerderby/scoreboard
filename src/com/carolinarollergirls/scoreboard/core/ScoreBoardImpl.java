@@ -28,6 +28,7 @@ import com.carolinarollergirls.scoreboard.event.ScoreBoardEventProvider;
 import com.carolinarollergirls.scoreboard.event.ScoreBoardEventProviderImpl;
 import com.carolinarollergirls.scoreboard.event.ValueWithId;
 import com.carolinarollergirls.scoreboard.json.JSONStateManager;
+import com.carolinarollergirls.scoreboard.rules.RuleDefinition;
 import com.carolinarollergirls.scoreboard.utils.StatsbookExporter;
 import com.carolinarollergirls.scoreboard.utils.ValWithId;
 import com.carolinarollergirls.scoreboard.utils.Version;
@@ -70,6 +71,18 @@ public final class ScoreBoardImpl extends ScoreBoardEventProviderImpl<ScoreBoard
             // otherwise the game's threads keep running and it stays in memory until restart
             ((GameImpl) item).stopThreads();
             releaseElementsOf((GameImpl) item);
+        }
+    }
+
+    @Override
+    public void close() {
+        synchronized (coreLock) {
+            for (Game g : getAll(GAME)) { ((GameImpl) g).stopThreads(); }
+            ((MediaImpl) getMedia()).stopWatching();
+            // the rule definitions are shared by all scoreboards in the JVM
+            RulesetsImpl rulesets = (RulesetsImpl) getRulesets();
+            for (RuleDefinition d : rulesets.getAll(Rulesets.RULE_DEFINITION)) { d.removeScoreBoardListener(rulesets); }
+            releaseElementsOf(this);
         }
     }
 
