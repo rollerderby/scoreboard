@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import java.util.LinkedList;
 import java.util.Queue;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -63,6 +64,11 @@ public class TeamImplTests {
         // run a jam so timeouts and ORs are credited to period 1.
         g.startJam();
         g.stopJamTO();
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     private void advance(long time_ms) { ScoreBoardClock.getInstance().advance(time_ms); }

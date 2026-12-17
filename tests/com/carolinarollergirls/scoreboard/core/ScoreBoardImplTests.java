@@ -7,6 +7,7 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.ref.WeakReference;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -35,6 +36,11 @@ public class ScoreBoardImplTests {
         GameImpl.setQuickClockThreshold(0L);
         sb = new ScoreBoardImpl(false);
         sb.postAutosaveUpdate();
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     @Test
@@ -100,6 +106,26 @@ public class ScoreBoardImplTests {
 
         assertFreed(ref);
         assertNotNull(sb.getCurrentGame().get(CurrentGame.GAME));
+    }
+
+    @Test
+    public void testClosedScoreBoardIsFreed() throws Exception {
+        ScoreBoardImpl other = new ScoreBoardImpl(false);
+        other.postAutosaveUpdate();
+        play(other.getCurrentGame().get(CurrentGame.GAME));
+        WeakReference<ScoreBoard> ref = new WeakReference<>(other);
+        other.close();
+        other = null;
+        // the rule definitions are shared, they belong to the newest scoreboard
+        sb.close();
+        sb = new ScoreBoardImpl(false);
+
+        // tests create a scoreboard each, so a closed one has to go
+        for (int i = 0; i < 100 && ref.get() != null; i++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        assertNull("closed scoreboard is still in memory", ref.get());
     }
 
     @Test

@@ -65,6 +65,7 @@ public class FieldingImplTests {
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         ScoreBoardClock.getInstance().start(false);
         GameImpl.setQuickClockThreshold(1000L);
         // Check all started batches were ended.

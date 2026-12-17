@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -29,6 +30,11 @@ public class CopyOnLoadTests {
         GameImpl.setQuickClockThreshold(0L);
         sb = new ScoreBoardImpl(false);
         sb.postAutosaveUpdate();
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     private void load(Map<String, Object> state) {

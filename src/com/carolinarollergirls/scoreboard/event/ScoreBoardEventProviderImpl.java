@@ -189,13 +189,15 @@ public abstract class ScoreBoardEventProviderImpl<C extends ScoreBoardEventProvi
         for (Map<String, ScoreBoardEventProvider> list : elements.values()) {
             for (Iterator<ScoreBoardEventProvider> it = list.values().iterator(); it.hasNext();) {
                 ScoreBoardEventProvider e = it.next();
-                if (isPartOf(e, root)) {
+                if (isPartOf(e, root) && !((ScoreBoardEventProviderImpl<?>) e).isShared()) {
                     ((ScoreBoardEventProviderImpl<?>) e).removeListeners();
                     it.remove();
                 }
             }
         }
     }
+    /** Shared elements belong to every scoreboard in the JVM, so they stay when one is released. */
+    protected boolean isShared() { return false; }
     protected static boolean isPartOf(ScoreBoardEventProvider element, ScoreBoardEventProvider root) {
         for (ScoreBoardEventProvider p = element; p != null; p = p.getParent()) {
             if (p == root) { return true; }

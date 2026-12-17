@@ -29,6 +29,7 @@ public class OfficialImplTests {
 
     @After
     public void tearDown() {
+        sb.close();
         ScoreBoardClock.getInstance().start(false);
         GameImpl.setQuickClockThreshold(1000L);
     }

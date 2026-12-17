@@ -4,6 +4,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -20,6 +21,11 @@ public class SettingsImplTests {
         sb = new ScoreBoardImpl(false);
 
         settings = new SettingsImpl(sb);
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     @Test

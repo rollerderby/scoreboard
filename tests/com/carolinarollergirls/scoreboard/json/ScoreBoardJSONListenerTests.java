@@ -74,6 +74,7 @@ public class ScoreBoardJSONListenerTests {
 
     @After
     public void tearDown() throws Exception {
+        sb.close();
         // Make sure events are still flowing through the ScoreBoardJSONListener.
         sb.getSettings().set("teardownTest", "foo");
         advance(0);

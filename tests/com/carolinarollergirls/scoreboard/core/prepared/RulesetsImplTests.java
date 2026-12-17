@@ -2,6 +2,7 @@ package com.carolinarollergirls.scoreboard.core.prepared;
 
 import static org.junit.Assert.assertEquals;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -29,6 +30,11 @@ public class RulesetsImplTests {
         sb.postAutosaveUpdate();
         rulesets = sb.getRulesets();
         root = rulesets.getRuleset(RulesetsImpl.ROOT_ID);
+    }
+
+    @After
+    public void tearDown() {
+        sb.close();
     }
 
     @Test
