@@ -27,6 +27,7 @@ import org.junit.rules.TemporaryFolder;
 import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
+import com.carolinarollergirls.scoreboard.core.game.TeamImpl;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
 import com.carolinarollergirls.scoreboard.core.interfaces.Role;
@@ -171,6 +172,8 @@ public class StatsbookExporterTests {
     }
 
     private Workbook export(String blank) throws Exception {
+        // a trip score entered in the last jam adds a trip 4 s later (wall time), which could happen during the export
+        for (Team t : g.getAll(Game.TEAM)) { ((TeamImpl) t).cancelTripAdvancement(); }
         sb.getSettings().set(ScoreBoard.SETTING_STATSBOOK_INPUT, BlankStatsbooks.get(blank).getAbsolutePath());
         waitForBlankCheck(sb);
         BasePath.set(dir.getRoot()); // where the statsbook is written
