@@ -94,8 +94,10 @@ _include('/javascript', [
 _include('/fonts/inter', ['inter.css']);
 _include('/styles', ['fonts.css', 'common.css']);
 _include('/json', ['WS.js'], function () {
-  WS.Connect();
-  WS.Process(window.location.pathname);
+  $(function () {
+    WS.Connect();
+    WS.Process(window.location.pathname);
+  });
 });
 // a theme in the URL wins over the one chosen on the start page, which is kept in this browser;
 // displays don't use the browser's choice, as they often share a browser with an operator screen
