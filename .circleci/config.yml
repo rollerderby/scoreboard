@@ -5,6 +5,11 @@ jobs:
       - image: cimg/base:current-22.04
     steps:
       - checkout
+      - run:
+          name: Download WFTDA's blank statsbooks for the tests
+          command: |
+            curl -fsSL -o tests/statsbooks/wftda-statsbook-full-A4.xlsx https://static.wftda.com/stats/wftda-statsbook-full-A4.xlsx
+            curl -fsSL -o tests/statsbooks/wftda-statsbook-full-us-letter.xlsx https://static.wftda.com/stats/wftda-statsbook-full-us-letter.xlsx
       - run: sudo apt update && sudo apt -y install ant junit4
       - run: ant
   compat:

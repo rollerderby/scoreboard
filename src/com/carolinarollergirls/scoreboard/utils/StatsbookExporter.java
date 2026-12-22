@@ -31,6 +31,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
@@ -593,15 +594,16 @@ public final class StatsbookExporter extends Thread {
         if (initialTrip.getScore() == 0) {
             return initialTrip;
         } else if (!initialTrip.hasNext()) {
-            setCell(initialRow, initialCol + 1, String.valueOf(initialTrip.getScore()) + " + NI");
-            setCell(initialRow, initialCol + 10, initialTrip.getScore()); // Jam total formula has to be overwritten
+            // the comment keeps NI from being unmarked as an oversight
+            setCell(initialRow, initialCol + 1, initialTrip.getScore(), initialTrip.getScore() + " + NI");
+            // the blank's jam total ignores the trips when NI is marked
+            setCell(initialRow, initialCol + 10, initialTrip.getScore());
             return initialTrip;
         } else {
             ScoringTrip firstScoringTrip = initialTrip.getNext();
             if (initialTrip.isAfterSP() != firstScoringTrip.isAfterSP()) {
-                setCell(initialRow, initialCol + 1, String.valueOf(initialTrip.getScore()) + " + SP");
-                setCell(initialRow, initialCol + 10, initialTrip.getScore()); // Jam total formula has to be
-                                                                              // overwritten
+                // the comment shows the trip was the initial one, as with NI
+                setCell(initialRow, initialCol + 1, initialTrip.getScore(), initialTrip.getScore() + " + SP");
                 return initialTrip;
             } else {
                 List<Integer> points = Arrays.asList(initialTrip.getScore(), firstScoringTrip.getScore());
@@ -752,6 +754,8 @@ public final class StatsbookExporter extends Thread {
     private void setCell(Row row, int col, double value) { setCell(row, col, value, ""); }
     private void setCell(Row row, int col, double value, String comment) {
         Cell cell = row.getCell(col);
+        // a value on a formula cell only replaces the cached result - drop the formula
+        if (cell.getCellType() == CellType.FORMULA) { cell.removeFormula(); }
         cell.setCellValue(value);
         setComment(cell, comment);
     }
@@ -759,6 +763,9 @@ public final class StatsbookExporter extends Thread {
         Cell cell = row.getCell(col);
         if (values.size() > 1) {
             cell.setCellFormula(values.stream().map(String::valueOf).collect(Collectors.joining("+")));
+            // the cell is left with a stored result of 0, which a program that doesn't recalculate on load
+            // (LibreOffice) shows - drop it, so the formula is calculated when the file is opened
+            if (((XSSFCell) cell).getCTCell().isSetV()) { ((XSSFCell) cell).getCTCell().unsetV(); }
         } else if (values.size() == 1) {
             cell.setCellValue(values.get(0));
         }
