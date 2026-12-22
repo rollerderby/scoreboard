@@ -19,6 +19,7 @@ import java.util.stream.Collectors;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellCopyPolicy;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.ClientAnchor;
@@ -31,7 +32,10 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCell;
+import org.apache.poi.xssf.usermodel.XSSFRow;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
@@ -119,6 +123,7 @@ public final class StatsbookExporter extends Thread {
                     fillScoreLineupsAndClock();
                     if (hadOsOffset) { fillIgrfOsOffsetInfo(); }
                 }
+                synchronized (coreLock) { addExpulsionRows(); }
                 wb.setForceFormulaRecalculation(true);
                 setVersionProperty(wb, Version.get());
 
@@ -227,12 +232,13 @@ public final class StatsbookExporter extends Thread {
         for (Expulsion e : game.getAll(Game.EXPULSION)) {
             hasExpulsion = true;
             hasSuspension = hasSuspension || e.get(Expulsion.SUSPENSION);
-            row = igrf.getRow(rowId);
-            row.getCell(0).setCellValue(e.get(Expulsion.INFO) + " " + e.get(Expulsion.EXTRA_INFO));
-            row.getCell(11).setCellValue(e.get(Expulsion.SUSPENSION) ? "YES" : "NO");
-
+            if (rowId > lastExpRow) {
+                // the current IGRF has room for 2 - more get rows of their own at the end
+                if (hasOrExpIndicators) { moreExpulsions.add(e); }
+                continue;
+            }
+            fillExpulsion(igrf.getRow(rowId), e);
             rowId += 2;
-            if (rowId > lastExpRow) { break; } // no more space
         }
         // left untouched without any expulsion or suspension, as the StatsBook Manual says
         if (hasSuspension || hasExpulsion) { igrf.getRow(6).getCell(11).setCellValue(hasSuspension ? "YES" : "NO"); }
@@ -249,6 +255,49 @@ public final class StatsbookExporter extends Thread {
                 }
             }
             row.getCell(3).setCellValue("NO");
+        }
+    }
+
+    private void fillExpulsion(Row row, Expulsion e) {
+        row.getCell(0).setCellValue(e.get(Expulsion.INFO) + " " + e.get(Expulsion.EXTRA_INFO));
+        row.getCell(11).setCellValue(e.get(Expulsion.SUSPENSION) ? "YES" : "NO");
+    }
+
+    // copies of the last expulsion's 2 rows for the expulsions the IGRF has no room for, above the "Official Reviews"
+    // row (WFTDA sanctioning allows this in the exported statsbook) - added after everything else is filled in, as the
+    // rest of the IGRF is filled in by fixed rows
+    private void addExpulsionRows() {
+        if (moreExpulsions.isEmpty()) { return; }
+        XSSFSheet igrf = (XSSFSheet) wb.getSheet("IGRF");
+        int count = 2 * moreExpulsions.size();
+        List<CellRangeAddress> merged = new ArrayList<>();
+        for (CellRangeAddress m : igrf.getMergedRegions()) {
+            if (m.getFirstRow() >= 42 && m.getLastRow() <= 43) { merged.add(m); }
+        }
+        igrf.shiftRows(44, igrf.getLastRowNum(), count, true, false);
+        for (int i = 0; i < count; i++) {
+            XSSFRow template = igrf.getRow(42 + i % 2);
+            XSSFRow row = igrf.createRow(44 + i);
+            row.copyRowFrom(template, new CellCopyPolicy.Builder().mergedRegions(false).build());
+            row.setHeight(template.getHeight());
+        }
+        for (int i = 2; i <= count; i += 2) {
+            for (CellRangeAddress m : merged) {
+                igrf.addMergedRegion(new CellRangeAddress(m.getFirstRow() + i, m.getLastRow() + i, m.getFirstColumn(),
+                                                          m.getLastColumn()));
+            }
+        }
+        // the page break above the officials' roster moves with it
+        for (int b : igrf.getRowBreaks()) {
+            if (b >= 44) {
+                igrf.removeRowBreak(b);
+                igrf.setRowBreak(b + count);
+            }
+        }
+        int rowId = 44;
+        for (Expulsion e : moreExpulsions) {
+            fillExpulsion(igrf.getRow(rowId), e);
+            rowId += 2;
         }
     }
 
@@ -834,6 +883,7 @@ public final class StatsbookExporter extends Thread {
 
     // Officials names for filling sheet headers
     private String pt = "";
+    private List<Expulsion> moreExpulsions = new ArrayList<>();
     private String[][] sk = {{"", ""}, {"", ""}};
     private String[][] jr = {{"", ""}, {"", ""}};
     private String[][] lt = {{"", ""}, {"", ""}};

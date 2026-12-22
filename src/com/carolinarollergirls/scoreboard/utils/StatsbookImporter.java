@@ -43,6 +43,7 @@ public class StatsbookImporter {
     private void readIgrf() {
         Sheet igrf = wb.getSheet("IGRF");
         readIgrfHead(igrf);
+        countExpulsionRows(igrf);
         readTeam(igrf, Team.ID_1);
         readTeam(igrf, Team.ID_2);
         readOfficials(igrf);
@@ -75,13 +76,27 @@ public class StatsbookImporter {
         } catch (DateTimeParseException e) { Logger.printMessage("time parse failed: " + e.getLocalizedMessage()); }
     }
 
+    // an exported statsbook has 2 more rows for each expulsion beyond the 2 the IGRF has room for, which move the
+    // "Official Reviews" row and everything below it down
+    private void countExpulsionRows(Sheet igrf) {
+        if (isJrda) { return; }
+        for (int r = 44; r <= igrf.getLastRowNum() && r < 104; r += 2) {
+            Row row = igrf.getRow(r);
+            String label = row == null ? "" : readCell(row, 0);
+            if ("Official Reviews".equals(label) || "Offical Reviews".equals(label)) {
+                addedRows = r - 44;
+                return;
+            }
+        }
+    }
+
     private void readTeam(Sheet igrf, String teamId) {
         Team team = game.getTeam(teamId);
         int col = Team.ID_1.equals(teamId) ? 1 : 8;
         team.set(Team.LEAGUE_NAME, readCell(igrf.getRow(9), col));
         team.set(Team.TEAM_NAME, readCell(igrf.getRow(10), col));
         team.set(Team.UNIFORM_COLOR, readCell(igrf.getRow(11), col));
-        String captainName = readCell(igrf.getRow(48), col);
+        String captainName = readCell(igrf.getRow(48 + addedRows), col);
 
         for (int i = 13; i < 33; ++i) { readSkater(igrf.getRow(i), team, captainName); }
     }
@@ -102,7 +117,9 @@ public class StatsbookImporter {
 
     private void readOfficials(Sheet igrf) {
         Child<Official> type = Game.NSO;
-        for (int i = isJrda ? 61 : 59; i < (isJrda ? 82 : 88); ++i) { type = readOfficial(igrf.getRow(i), type); }
+        for (int i = (isJrda ? 61 : 59) + addedRows; i < (isJrda ? 82 : 88) + addedRows; ++i) {
+            type = readOfficial(igrf.getRow(i), type);
+        }
     }
 
     private Child<Official> readOfficial(Row row, Child<Official> lastType) {
@@ -181,6 +198,7 @@ public class StatsbookImporter {
     ScoreBoard scoreboard;
     Game game;
     Workbook wb;
+    int addedRows = 0;
     DataFormatter formatter = new DataFormatter();
     boolean isJrda = false;
 

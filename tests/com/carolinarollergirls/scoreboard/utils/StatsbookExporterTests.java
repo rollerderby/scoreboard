@@ -1,14 +1,19 @@
 package com.carolinarollergirls.scoreboard.utils;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.UUID;
 
 import org.apache.poi.ooxml.POIXMLProperties.CustomProperties;
 import org.apache.poi.ss.usermodel.Cell;
@@ -16,6 +21,7 @@ import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.usermodel.WorkbookFactory;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFCell;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.After;
@@ -26,6 +32,7 @@ import org.junit.rules.TemporaryFolder;
 
 import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
+import com.carolinarollergirls.scoreboard.core.game.OfficialImpl;
 import com.carolinarollergirls.scoreboard.core.game.PenaltyImpl;
 import com.carolinarollergirls.scoreboard.core.game.SkaterImpl;
 import com.carolinarollergirls.scoreboard.core.game.TeamImpl;
@@ -188,21 +195,6 @@ public class StatsbookExporterTests {
     }
 
     @Test
-    public void testThreeExpulsions() throws Exception {
-        g.startJam();
-        advance(10000);
-        for (String number : new String[] {"1", "2", "3"}) { penalty(skater(t1, number), 0, "B"); }
-        g.stopJamTO();
-
-        Sheet igrf = export(A4).getSheet("IGRF");
-        // the blank has room for two, the third mustn't overwrite the "Official Reviews" row
-        assertEquals("NO", text(igrf, 40, 11));
-        assertEquals("NO", text(igrf, 42, 11));
-        assertEquals("Official Reviews", text(igrf, 44, 0));
-        assertEquals("YES", text(igrf, 44, 10));
-    }
-
-    @Test
     public void testSuspensionRecommended() throws Exception {
         Skater a = skater(t1, "7");
         g.startJam();
@@ -231,6 +223,70 @@ public class StatsbookExporterTests {
         igrf = export(A4).getSheet("IGRF");
         assertEquals("YES", text(igrf, 6, 11));
         assertEquals("Team 1 #12", text(igrf, 39, 4));
+    }
+
+    @Test
+    public void testFourExpulsions() throws Exception {
+        g.startJam();
+        advance(10000);
+        for (String number : new String[] {"1", "2", "3", "4"}) { penalty(skater(t1, number), 0, "B"); }
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet igrf = wb.getSheet("IGRF");
+        // the blank has room for two; the others get copies of the second one's rows above "Official Reviews"
+        String expulsions = "";
+        for (int row = 40; row <= 46; row += 2) {
+            expulsions += text(igrf, row, 0);
+            assertEquals("Suspension:", text(igrf, row, 10));
+            assertEquals("NO", text(igrf, row, 11));
+        }
+        for (String number : new String[] {"1", "2", "3", "4"}) {
+            assertTrue(expulsions, expulsions.contains("#" + number + " "));
+        }
+        assertTrue(igrf.getMergedRegions().contains(CellRangeAddress.valueOf("A47:J48")));
+        assertTrue(igrf.getMergedRegions().contains(CellRangeAddress.valueOf("L47:M47")));
+        assertEquals(igrf.getRow(42).getHeight(), igrf.getRow(46).getHeight());
+        // everything below moved down by 4 rows, and the links to it with it
+        assertEquals("Official Reviews", text(igrf, 48, 0));
+        assertEquals("YES", text(igrf, 48, 10));
+        assertTrue(text(igrf, 91, 0), text(igrf, 91, 0).startsWith("Positions may be left blank"));
+        assertEquals("IGRF!$A$1:$M$94", wb.getPrintArea(wb.getSheetIndex(igrf)));
+        assertArrayEquals(new int[] {60}, igrf.getRowBreaks()); // the officials' roster still starts a new page
+        assertEquals("IF(ISBLANK(IGRF!C84),\"\",IGRF!C84)",
+                     wb.getSheet("Rosters").getRow(3).getCell(10).getCellFormula());
+    }
+
+    @Test
+    public void testFourExpulsionsImported() throws Exception {
+        Official nso = new OfficialImpl(g, UUID.randomUUID().toString(), Game.NSO);
+        g.add(Game.NSO, nso);
+        nso.set(Official.ROLE, Official.ROLE_JT);
+        nso.set(Official.NAME, "Jam Timer");
+        Official hr = new OfficialImpl(g, UUID.randomUUID().toString(), Game.REF);
+        g.add(Game.REF, hr);
+        hr.set(Official.ROLE, Official.ROLE_HR);
+        hr.set(Official.NAME, "Head Ref");
+        g.set(Game.HEAD_REF, hr);
+        g.startJam();
+        advance(10000);
+        for (String number : new String[] {"2", "3", "4", "5"}) { penalty(skater(t1, number), 0, "B"); }
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        wb.write(out);
+        Set<Game> before = new HashSet<>(sb.getAll(ScoreBoard.GAME));
+        new StatsbookImporter(sb).read(new ByteArrayInputStream(out.toByteArray()));
+        Game imported = null;
+        for (Game i : sb.getAll(ScoreBoard.GAME)) {
+            if (!before.contains(i)) { imported = i; }
+        }
+        // the officials are found below the added rows
+        assertEquals(1, imported.numberOf(Game.NSO));
+        assertEquals("Jam Timer", imported.getAll(Game.NSO).iterator().next().get(Official.NAME));
+        assertEquals(1, imported.numberOf(Game.REF));
+        assertEquals("Head Ref", imported.get(Game.HEAD_REF).get(Official.NAME));
     }
 
     // setting the blank starts a check of it in the background; let that finish first, as POI can't open its first
