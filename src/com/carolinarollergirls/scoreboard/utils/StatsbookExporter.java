@@ -211,7 +211,9 @@ public final class StatsbookExporter extends Thread {
         int lastExpRow = 45;
         boolean hasOrExpIndicators = false;
 
-        if ("Offical Reviews".equals(igrf.getRow(44).getCell(0).getStringCellValue())) {
+        // older statsbooks spell it "Offical"
+        String orLabel = igrf.getRow(44).getCell(0).getStringCellValue();
+        if ("Official Reviews".equals(orLabel) || "Offical Reviews".equals(orLabel)) {
             lastExpRow = 43;
             hasOrExpIndicators = true;
         }
@@ -232,7 +234,8 @@ public final class StatsbookExporter extends Thread {
             rowId += 2;
             if (rowId > lastExpRow) { break; } // no more space
         }
-        igrf.getRow(6).getCell(11).setCellValue(hasSuspension ? "YES" : "NO");
+        // left untouched without any expulsion or suspension, as the StatsBook Manual says
+        if (hasSuspension || hasExpulsion) { igrf.getRow(6).getCell(11).setCellValue(hasSuspension ? "YES" : "NO"); }
 
         if (hasOrExpIndicators) {
             row = igrf.getRow(44);
