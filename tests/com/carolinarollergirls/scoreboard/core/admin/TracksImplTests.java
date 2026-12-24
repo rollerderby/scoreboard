@@ -148,9 +148,10 @@ public class TracksImplTests {
         ((ScoreBoardImpl) g.getScoreBoard()).getJsm().waitForSent();
     }
 
-    // the game's JSON state is updated asynchronously - let it catch up as it would between ticks
+    // the game's JSON state is updated asynchronously - let it catch up as it would between ticks, also on the
+    // tournament server: a pull or push there reads its JSON state
     private void tick(ScoreBoardImpl sb) {
-        sb.getJsm().waitForSent();
+        for (ScoreBoardImpl s : new ScoreBoardImpl[] {server, track2, track3}) { s.getJsm().waitForSent(); }
         sb.getTracks().tick();
     }
 
