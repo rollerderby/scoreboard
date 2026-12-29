@@ -1,6 +1,7 @@
 package com.carolinarollergirls.scoreboard.jetty;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -28,6 +29,8 @@ import com.carolinarollergirls.scoreboard.core.ScoreBoardImpl;
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.Rulesets;
+import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
 import com.carolinarollergirls.scoreboard.core.interfaces.Team;
 import com.carolinarollergirls.scoreboard.json.JSONStateManager;
 import com.carolinarollergirls.scoreboard.utils.BasePath;
@@ -140,5 +143,30 @@ public class WSMessageTests {
         String key = "ScoreBoard.Game(" + g.getId() + ").Team(1).TeamName";
         assertNull(errorFor("{\"action\": \"Set\", \"key\": \"" + key + "\", \"value\": \"Home\"}"));
         assertEquals("Home", g.getTeam(Team.ID_1).get(Team.TEAM_NAME));
+    }
+
+    @Test
+    public void testStartNewGameWithIncompleteData() {
+        int games = sb.numberOf(ScoreBoard.GAME);
+        String start = "{\"action\": \"StartNewGame\", \"data\": {\"Ruleset\": \"" + Rulesets.ROOT_ID + "\", ";
+
+        // a game already going, without the number of timeouts
+        assertTrue(errorFor(start + "\"Advance\": true, \"Points1\": 4, \"Points2\": 0, \"TO2\": 0, \"OR1\": 0, "
+                            + "\"OR2\": 0, \"Period\": 1, \"Jam\": 3, \"PeriodClock\": \"0\"}}")
+                       .endsWith("StartNewGame with missing or invalid TO1"));
+        assertEquals("StartNewGame without data", errorFor("{\"action\": \"StartNewGame\"}"));
+        assertTrue(errorFor(start + "\"IntermissionClock\": \"soon\"}}")
+                       .endsWith("StartNewGame with invalid IntermissionClock 'soon'"));
+        // no game made, the current one stays
+        assertEquals(games, sb.numberOf(ScoreBoard.GAME));
+        assertEquals(g, sb.getCurrentGame().getSourceElement());
+        assertFalse(g.get(Game.IN_PERIOD));
+
+        // without Advance it is a game that hasn't started
+        assertNull(errorFor(start + "\"IntermissionClock\": \"\"}}"));
+        assertEquals(games + 1, sb.numberOf(ScoreBoard.GAME));
+        Game ng = sb.getCurrentGame().getSourceElement();
+        assertFalse(g.equals(ng));
+        assertFalse(ng.get(Game.IN_PERIOD));
     }
 }

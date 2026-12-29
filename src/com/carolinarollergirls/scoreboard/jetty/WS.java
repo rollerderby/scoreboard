@@ -189,45 +189,59 @@ public class WS extends WebSocketServlet {
                     sbClient.write();
                     @SuppressWarnings("unchecked")
                     final Map<String, Object> data = (Map<String, Object>) json.get("data");
+                    if (data == null) {
+                        sendError("StartNewGame without data");
+                        break;
+                    }
+                    // read everything before creating the game, so incomplete data leaves no half-made game
+                    final PreparedTeam t1 = sb.getPreparedTeam((String) data.get("Team1"));
+                    final PreparedTeam t2 = sb.getPreparedTeam((String) data.get("Team2"));
+                    final Ruleset rs = sb.getRulesets().getRuleset((String) data.get("Ruleset"));
+                    final boolean advance = Boolean.TRUE.equals(data.get("Advance"));
+                    final int to1 = advance ? intData(data, "TO1") : 0;
+                    final int to2 = advance ? intData(data, "TO2") : 0;
+                    final int or1 = advance ? intData(data, "OR1") : 0;
+                    final int or2 = advance ? intData(data, "OR2") : 0;
+                    final int points1 = advance ? intData(data, "Points1") : 0;
+                    final int points2 = advance ? intData(data, "Points2") : 0;
+                    final int period = advance ? intData(data, "Period") : 0;
+                    final int jam = advance ? intData(data, "Jam") : 0;
+                    final Long periodClock = timeData(data, "PeriodClock");
+                    final Long intermissionClock = timeData(data, "IntermissionClock");
                     sb.runInBatch(new Runnable() {
                         @Override
                         public void run() {
-                            PreparedTeam t1 = sb.getPreparedTeam((String) data.get("Team1"));
-                            PreparedTeam t2 = sb.getPreparedTeam((String) data.get("Team2"));
-                            Ruleset rs = sb.getRulesets().getRuleset((String) data.get("Ruleset"));
                             GameImpl g = new GameImpl(sb, t1, t2, rs);
                             sb.add(ScoreBoard.GAME, g);
                             sb.getCurrentGame().load(g);
 
-                            if ((Boolean) data.get("Advance")) {
+                            if (advance) {
                                 g.allowQuickClockControls(true);
                                 g.startJam();
                                 g.timeout();
-                                for (int i = 0; i < (Integer) data.get("TO1"); i++) {
+                                for (int i = 0; i < to1; i++) {
                                     g.setTimeoutType(g.getTeam(Team.ID_1), false);
                                     g.getClock(Clock.ID_TIMEOUT).elapseTime(1000); // avoid double click detection
                                     g.timeout();
                                 }
-                                for (int i = 0; i < (Integer) data.get("TO2"); i++) {
+                                for (int i = 0; i < to2; i++) {
                                     g.setTimeoutType(g.getTeam(Team.ID_2), false);
                                     g.getClock(Clock.ID_TIMEOUT).elapseTime(1000); // avoid double click detection
                                     g.timeout();
                                 }
-                                for (int i = 0; i < (Integer) data.get("OR1"); i++) {
+                                for (int i = 0; i < or1; i++) {
                                     g.setTimeoutType(g.getTeam(Team.ID_1), true);
                                     g.getClock(Clock.ID_TIMEOUT).elapseTime(1000); // avoid double click detection
                                     g.timeout();
                                 }
-                                for (int i = 0; i < (Integer) data.get("OR2"); i++) {
+                                for (int i = 0; i < or2; i++) {
                                     g.setTimeoutType(g.getTeam(Team.ID_2), true);
                                     g.getClock(Clock.ID_TIMEOUT).elapseTime(1000); // avoid double click detection
                                     g.timeout();
                                 }
                                 g.setTimeoutType(Timeout.Owners.OTO, false);
-                                g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, (Integer) data.get("Points1"));
-                                g.getTeam(Team.ID_2).set(Team.TRIP_SCORE, (Integer) data.get("Points2"));
-                                int period = (Integer) data.get("Period");
-                                int jam = (Integer) data.get("Jam");
+                                g.getTeam(Team.ID_1).set(Team.TRIP_SCORE, points1);
+                                g.getTeam(Team.ID_2).set(Team.TRIP_SCORE, points2);
                                 if (jam == 0 && period > 1) {
                                     g.getClock(Clock.ID_PERIOD)
                                         .elapseTime(g.getClock(Clock.ID_PERIOD).getMaximumTime() + 1000);
@@ -245,14 +259,13 @@ public class WS extends WebSocketServlet {
                                         g.getCurrentPeriod().getCurrentJam().execute(Jam.INSERT_BEFORE);
                                     }
                                 }
-                                long periodClock = Long.valueOf((String) data.get("PeriodClock"));
-                                if (periodClock > 0) { g.getClock(Clock.ID_PERIOD).setTime(periodClock); }
+                                if (periodClock != null && periodClock > 0) {
+                                    g.getClock(Clock.ID_PERIOD).setTime(periodClock);
+                                }
                                 g.allowQuickClockControls(false);
                             } else {
-                                String intermissionClock = (String) data.get("IntermissionClock");
                                 if (intermissionClock != null) {
-                                    Long ic_time = Long.valueOf(intermissionClock);
-                                    ic_time = ic_time - (ic_time % 1000);
+                                    long ic_time = intermissionClock - (intermissionClock % 1000);
                                     Clock c = g.getClock(Clock.ID_INTERMISSION);
                                     c.setMaximumTime(ic_time);
                                     c.restart();
@@ -326,6 +339,25 @@ public class WS extends WebSocketServlet {
         @OnWebSocketError
         public void onError(Throwable error) {
             Logger.printStackTrace("webserver", error);
+        }
+
+        private int intData(Map<String, Object> data, String name) {
+            Object v = data.get(name);
+            if (!(v instanceof Number)) {
+                throw new IllegalArgumentException("StartNewGame with missing or invalid " + name);
+            }
+            return ((Number) v).intValue();
+        }
+
+        // times come as strings of milliseconds - missing or empty means not given
+        private Long timeData(Map<String, Object> data, String name) {
+            Object v = data.get(name);
+            if (v == null || "".equals(v)) { return null; }
+            try {
+                return Long.valueOf(v.toString());
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("StartNewGame with invalid " + name + " '" + v + "'");
+            }
         }
 
         public void sendError(String message) {
