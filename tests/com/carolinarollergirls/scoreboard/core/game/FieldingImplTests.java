@@ -1,6 +1,8 @@
 package com.carolinarollergirls.scoreboard.core.game;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.LinkedList;
 import java.util.Queue;
@@ -141,5 +143,27 @@ public class FieldingImplTests {
         s.setPenaltyBox(false);
         assertEquals(1, f1.numberOf(Fielding.BOX_TRIP));
         assertEquals(0, f2.numberOf(Fielding.BOX_TRIP));
+    }
+
+    @Test
+    public void testAddedBoxTripIsEnded() {
+        Team t = g.getTeam(Team.ID_1);
+        Skater s = new SkaterImpl(t, (String) null);
+        t.addSkater(s);
+        t.field(s, Role.BLOCKER);
+        g.startJam();
+        g.stopJamTO();
+        Fielding f = s.getFielding(g.getCurrentPeriod().getCurrentJam().getTeamJam(Team.ID_1));
+
+        // a box trip noted afterwards, already over
+        f.execute(Fielding.ADD_BOX_TRIP);
+        assertEquals(1, f.numberOf(Fielding.BOX_TRIP));
+        BoxTrip bt = f.getCurrentBoxTrip();
+        assertFalse(bt.isCurrent());
+        assertFalse(f.isInBox());
+        assertFalse(s.isPenaltyBox());
+
+        f.execute(Fielding.UNEND_BOX_TRIP);
+        assertTrue(bt.isCurrent());
     }
 }

@@ -142,7 +142,7 @@ public final class FieldingImpl extends ParentOrderedScoreBoardEventProviderImpl
     public void execute(Command prop, Source source) {
         if (prop == ADD_BOX_TRIP && !get(NOT_FIELDED)) {
             BoxTrip bt = new BoxTripImpl(this);
-            bt.end();
+            bt.set(BoxTrip.IS_CURRENT, false);
             getTeamJam().getTeam().add(Team.BOX_TRIP, bt);
             add(BOX_TRIP, bt);
         }
