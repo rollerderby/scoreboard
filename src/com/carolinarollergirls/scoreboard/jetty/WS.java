@@ -124,6 +124,10 @@ public class WS extends WebSocketServlet {
             if (useMetrics) { messagesReceived.inc(); }
             try {
                 Map<String, Object> json = JSON.std.mapFrom(message_data);
+                if (!(json.get("action") instanceof String)) {
+                    sendError("Message without action");
+                    return;
+                }
                 String action = (String) json.get("action");
                 if (!hasPermission(device, action)) {
                     json = new HashMap<>();
@@ -133,6 +137,10 @@ public class WS extends WebSocketServlet {
                 }
                 switch (action) {
                 case "Register":
+                    if (json.get("paths") != null && !(json.get("paths") instanceof List)) {
+                        sendError("Register paths must be a list");
+                        break;
+                    }
                     List<?> jsonPaths = (List<?>) json.get("paths");
                     if (jsonPaths != null) {
                         PathTrie newPaths = new PathTrie();
@@ -146,6 +154,10 @@ public class WS extends WebSocketServlet {
                 case "Set":
                     sbClient.write();
                     String key = (String) json.get("key");
+                    if (key == null) {
+                        sendError("Set without key");
+                        break;
+                    }
                     String readOnly = sb.getTracks().readOnlyReason(key);
                     if (readOnly != null) {
                         json = new HashMap<>();
@@ -262,7 +274,11 @@ public class WS extends WebSocketServlet {
                     break;
                 default: sendError("Unknown Action '" + action + "'"); break;
                 }
-            } catch (Throwable je) { Logger.printStackTrace("handling JSON message: ", je); }
+            } catch (Throwable je) {
+                Logger.printStackTrace("handling JSON message: ", je);
+                // tell the client, so a broken message isn't silently dropped
+                sendError("Could not handle message: " + je);
+            }
         }
 
         public void send(Map<String, Object> json) {
