@@ -13,6 +13,7 @@ import com.carolinarollergirls.scoreboard.core.interfaces.Clients;
 import com.carolinarollergirls.scoreboard.core.interfaces.CurrentGame;
 import com.carolinarollergirls.scoreboard.core.interfaces.Expulsion;
 import com.carolinarollergirls.scoreboard.core.interfaces.Game;
+import com.carolinarollergirls.scoreboard.core.interfaces.Penalty;
 import com.carolinarollergirls.scoreboard.core.interfaces.ScoreBoard;
 import com.carolinarollergirls.scoreboard.core.interfaces.Team;
 import com.carolinarollergirls.scoreboard.event.Child;
@@ -427,6 +428,11 @@ public class ScoreBoardJSONSetter {
         @Override
         public void process(boolean secondPass) {
             Expulsion e = parent.getOrCreate(prop, id, source);
+            if (e == null) {
+                // an expulsion has its penalty's id, and the id from the file may only be an alias of that penalty
+                Penalty p = parent.getElement(Penalty.class, id);
+                if (p != null) { e = parent.get(prop, p.getId()); }
+            }
             if (e == null) {
                 Logger.printMessage("Failed to import data for expulsion " + id);
                 return;
