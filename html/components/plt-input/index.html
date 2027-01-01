@@ -138,40 +138,35 @@
           sbContext="^Position(Pivot)"
           sbClass="sbHide: ^NoPivot: ! | sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
-          sbSet="Skater: '[Skater]'"
-          sbCall="pltFinishReplace"
+          sbCall="pltReplace"
         ></button>
         <button
           class="Replace"
           sbContext="^Position(Pivot)"
           sbClass="sbHide: ^NoPivot | sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v + ' (Pivot)'"
-          sbSet="Skater: '[Skater]' | ^NoPivot"
-          sbCall="pltFinishReplace"
+          sbCall="pltReplaceAsBlocker"
         ></button>
         <button
           class="Replace"
           sbContext="^Position(Blocker1)"
           sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
-          sbSet="Skater: '[Skater]'"
-          sbCall="pltFinishReplace"
+          sbCall="pltReplace"
         ></button>
         <button
           class="Replace"
           sbContext="^Position(Blocker2)"
           sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
-          sbSet="Skater: '[Skater]'"
-          sbCall="pltFinishReplace"
+          sbCall="pltReplace"
         ></button>
         <button
           class="Replace"
           sbContext="^Position(Blocker3)"
           sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
-          sbSet="Skater: '[Skater]'"
-          sbCall="pltFinishReplace"
+          sbCall="pltReplace"
         ></button>
         <button sbCall="sbCloseDialog">Do not add <span sbDisplay="RosterNumber"></span></button>
       </div>

@@ -171,18 +171,35 @@ function _pltUpdateCurrentJamStyle() {
 //
 //###################################################################
 
-var pltReplacePath = '';
+var pltReplaceSkater = '';
 var pltReplaceTarget = '';
 
 function _pltOpenReplaceDialog(k, pos) {
-  pltReplacePath = k + '.Role';
+  pltReplaceSkater = k;
   pltReplaceTarget = pos;
   WS.SetupDialog($('#BlockerReplaceDialog'), k, { modal: true, title: 'Replace Blocker', width: '400px' });
 }
 
-function pltFinishReplace(k, v, elem, event) {
-  sbCloseDialog(k, v, elem, event);
-  WS.Set(pltReplacePath, pltReplaceTarget);
+function pltReplace(k, v, elem, event) {
+  _pltReplace(k, elem, false);
+}
+
+function pltReplaceAsBlocker(k, v, elem, event) {
+  _pltReplace(k, elem, true);
+}
+
+function _pltReplace(k, elem, noPivot) {
+  sbCloseDialog(k, null, elem);
+  if (isTrue(WS.state[k + '.PenaltyBox']) || isTrue(WS.state[k + '.HasUnserved'])) {
+    // a skater in the box or queue can only be substituted
+    _pltOpenSubstituteDialog(pltReplaceSkater, k.Position);
+  } else {
+    WS.Set(k + '.Skater', pltReplaceSkater.Skater);
+    if (noPivot) {
+      WS.Set(k.upTo('Team') + '.NoPivot', true);
+    }
+    WS.Set(pltReplaceSkater + '.Role', pltReplaceTarget);
+  }
 }
 
 //###################################################################
