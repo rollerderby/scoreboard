@@ -41,6 +41,7 @@ import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 import com.carolinarollergirls.scoreboard.core.game.GameImpl;
+import com.carolinarollergirls.scoreboard.core.interfaces.Clock;
 import com.carolinarollergirls.scoreboard.core.interfaces.Expulsion;
 import com.carolinarollergirls.scoreboard.core.interfaces.Fielding;
 import com.carolinarollergirls.scoreboard.core.interfaces.FloorPosition;
@@ -634,7 +635,7 @@ public final class StatsbookExporter extends Thread {
         });
 
         for (Timeout t : timeouts) {
-            String endTime = ClockConversion.toHumanReadable(t.get(Timeout.PERIOD_CLOCK_END));
+            String endTime = periodClockShown(t.get(Timeout.PERIOD_CLOCK_END));
             if (t.getOwner() instanceof Team) {
                 int i = (t.getOwner() == game.get(Game.TEAM, Team.ID_1) ? 0 : 1);
                 Row toRow = toRows[i];
@@ -648,7 +649,8 @@ public final class StatsbookExporter extends Thread {
                         orCol[i]++;
                     }
 
-                    long duration = t.get(Timeout.DURATION);
+                    // the timeout clock as shown when the review ended
+                    long duration = t.get(Timeout.DURATION) / 1000 * 1000;
                     Row statsRow = reviewSheet.getRow(reviewRow);
                     setCell(statsRow, 1, ((Team) t.getOwner()).get(Team.FULL_NAME));
                     setCell(statsRow, 4, t.get(Timeout.PRECEDING_JAM_NUMBER));
@@ -848,7 +850,7 @@ public final class StatsbookExporter extends Thread {
         List<String> events = new ArrayList<>();
         List<String> eventDetails = new ArrayList<>();
         boolean bAddTimeToDetails = false;
-        String endTime = ClockConversion.toHumanReadable(j.get(Jam.PERIOD_CLOCK_DISPLAY_END));
+        String endTime = periodClockShown(j.get(Jam.PERIOD_CLOCK_DISPLAY_END));
 
         if (jamRows[j.get(Jam.PERIOD_NUMBER) - 1] != 38) {
             // extending has broken jam numbers - fix them
@@ -973,6 +975,12 @@ public final class StatsbookExporter extends Thread {
     }
 
     static final String VERSION_PROPERTY = "CRG ScoreBoard Version";
+
+    // the period clock in whole seconds, as the scoreboard showed it - counting down rounds up
+    private String periodClockShown(long ms) {
+        boolean down = game.getClock(Clock.ID_PERIOD).isCountDirectionDown();
+        return ClockConversion.toHumanReadable(down ? (ms + 999) / 1000 * 1000 : ms / 1000 * 1000);
+    }
 
     private Game game;
     private Workbook wb;

@@ -724,6 +724,36 @@ public class StatsbookExporterTests {
     }
 
     @Test
+    public void testTimesInWholeSeconds() throws Exception {
+        t1.set(Team.UNIFORM_COLOR, "Red");
+        t2.set(Team.UNIFORM_COLOR, "Blue");
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        advance(5300);
+        t1.execute(Team.TIMEOUT);
+        advance(60000);
+        g.stopJamTO();
+        g.startJam();
+        advance(60000);
+        g.stopJamTO();
+        advance(2000);
+        t2.execute(Team.OFFICIAL_REVIEW);
+        advance(61300);
+        g.stopJamTO();
+
+        Workbook wb = export(A4);
+        Sheet clock = wb.getSheet("Game Clock");
+        // as the period clock showed them: 28:54.7 shows as 28:55
+        assertEquals("28:55", text(clock, 4, 3));
+        assertEquals("27:53", text(clock, 6, 6));
+        assertEquals("Blue; 27:55", text(clock, 11, 4));
+        Sheet reviews = wb.getSheet("Official Reviews");
+        assertEquals("27:53", text(reviews, 3, 6));
+        assertEquals("1:01", text(reviews, 3, 8));
+    }
+
+    @Test
     public void testIgrfHead() throws Exception {
         g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_VENUE, "Sporthal"));
         g.add(Game.EVENT_INFO, new ValWithId(Game.INFO_CITY, "Rotterdam"));
