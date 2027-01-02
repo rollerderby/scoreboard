@@ -57,7 +57,7 @@ public class JSONStateManager {
     public void updateState(StateTrie updates) {
         Histogram.Timer timer = useMetrics ? updateStateDuration.startTimer() : null;
 
-        synchronized (state) { state = state.cloneAndMergeChangeTrie(updates); }
+        synchronized (stateLock) { state = state.cloneAndMergeChangeTrie(updates); }
         if (!updates.isEmpty()) {
             final StateTrie localState = state;
             final StateTrie localChanged = updates;
@@ -97,6 +97,7 @@ public class JSONStateManager {
 
     private Map<JSONStateListener, ExecutorService> sources = new HashMap<>();
     private StateTrie state = new StateTrie();
+    private final Object stateLock = new Object();
     private final AtomicInteger pending = new AtomicInteger();
 
     private boolean useMetrics;

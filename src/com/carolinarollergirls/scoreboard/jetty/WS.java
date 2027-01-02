@@ -137,7 +137,7 @@ public class WS extends WebSocketServlet {
                     if (jsonPaths != null) {
                         PathTrie newPaths = new PathTrie();
                         for (Object p : jsonPaths) { newPaths.add((String) p); }
-                        synchronized (state) {
+                        synchronized (stateLock) {
                             sendWSUpdates(newPaths, state);
                             this.paths.merge(newPaths);
                         }
@@ -321,7 +321,7 @@ public class WS extends WebSocketServlet {
         // State changes from JSONStateManager.
         @Override
         public void sendUpdates(StateTrie fullState, StateTrie changedState) {
-            synchronized (state) {
+            synchronized (stateLock) {
                 state = fullState;
                 sendWSUpdates(paths, changedState);
             }
@@ -339,6 +339,7 @@ public class WS extends WebSocketServlet {
         protected Device device;
         protected PathTrie paths = new PathTrie();
         private StateTrie state = new StateTrie();
+        private final Object stateLock = new Object();
         private Session wsSession;
     }
 }
