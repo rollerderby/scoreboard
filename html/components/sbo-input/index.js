@@ -1,5 +1,4 @@
 WS.Register([
-  'ScoreBoard.Game(' + _windowFunctions.getParam('game') + ').CurrentJam',
   'ScoreBoard.Game(' + _windowFunctions.getParam('game') + ').UpcomingJamNumber',
   'ScoreBoard.Game(' + _windowFunctions.getParam('game') + ').Period(*).CurrentJam',
   'ScoreBoard.Rulesets.Ruleset(*).Parent',
