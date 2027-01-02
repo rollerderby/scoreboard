@@ -136,7 +136,7 @@
         <button
           class="Replace"
           sbContext="^Position(Pivot)"
-          sbClass="sbHide: ^NoPivot: ! | sbInBox: ^PenaltyBox | sbUnserved: ^HasUnserved"
+          sbClass="sbHide: ^NoPivot: ! | sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
           sbSet="Skater: '[Skater]'"
           sbCall="pltFinishReplace"
@@ -144,7 +144,7 @@
         <button
           class="Replace"
           sbContext="^Position(Pivot)"
-          sbClass="sbHide: ^NoPivot | sbInBox: ^PenaltyBox | sbUnserved: ^HasUnserved"
+          sbClass="sbHide: ^NoPivot | sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v + ' (Pivot)'"
           sbSet="Skater: '[Skater]' | ^NoPivot"
           sbCall="pltFinishReplace"
@@ -152,7 +152,7 @@
         <button
           class="Replace"
           sbContext="^Position(Blocker1)"
-          sbClass="sbInBox: ^PenaltyBox | sbUnserved: ^HasUnserved"
+          sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
           sbSet="Skater: '[Skater]'"
           sbCall="pltFinishReplace"
@@ -160,7 +160,7 @@
         <button
           class="Replace"
           sbContext="^Position(Blocker2)"
-          sbClass="sbInBox: ^PenaltyBox | sbUnserved: ^HasUnserved"
+          sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
           sbSet="Skater: '[Skater]'"
           sbCall="pltFinishReplace"
@@ -168,7 +168,7 @@
         <button
           class="Replace"
           sbContext="^Position(Blocker3)"
-          sbClass="sbInBox: ^PenaltyBox | sbUnserved: ^HasUnserved"
+          sbClass="sbInBox: PenaltyBox | sbUnserved: HasUnserved"
           sbDisplay="RosterNumber: 'Replace ' + v"
           sbSet="Skater: '[Skater]'"
           sbCall="pltFinishReplace"
@@ -305,16 +305,18 @@
   <div id="AnnotationEditor" sbContext="^Jam(*).TeamJam(*).Fielding(*)">
     <div class="sbSegment">
       <div class="sbGroup" sbPrefix="f:[*]">
-        <span sbClass="sbHide: PenaltyBox,HasUnserved: pltSubable">Substitute: </span>
-        <span sbClass="sbHide: f.PenaltyBox,HasUnserved: pltSubable" sbContext="/ScoreBoard.Game([game]).Team([TeamJam])" sbButtonGroup>
-          <button
-            sbForeach="Skater:: rosterNumber: resort=RosterNumber"
-            sbAttr="rosterNumber: RosterNumber"
-            sbDisplay="RosterNumber"
-            sbClass="sbActive: f.Skater: === elem.attr('Skater') | sbHide: Role: === 'NotInGame' | sbIneligible: Role: === 'Ineligible'"
-            sbSet="f.Skater: elem.attr('Skater'): change"
-            sbCall="sbCloseDialog"
-          ></button>
+        <span sbClass="sbHide: PenaltyBox,HasUnserved: pltSubable">
+          Substitute:
+          <span sbContext="/ScoreBoard.Game([game]).Team([TeamJam])" sbButtonGroup>
+            <button
+              sbForeach="Skater:: rosterNumber: resort=RosterNumber"
+              sbAttr="rosterNumber: RosterNumber"
+              sbDisplay="RosterNumber"
+              sbClass="sbActive: f.Skater: === elem.attr('Skater') | sbHide: Role: === 'NotInGame' | sbIneligible: Role: === 'Ineligible'"
+              sbSet="f.Skater: elem.attr('Skater'): change"
+              sbCall="sbCloseDialog"
+            ></button>
+          </span>
         </span>
         <button sbClass="sbHide: /ScoreBoard.Game([game]).Team([TeamJam]).FieldingAdvancePending: !" sbToggle="SitFor3" sbCall="sbCloseDialog">
           Sit out next 3

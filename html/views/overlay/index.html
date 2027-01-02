@@ -46,7 +46,7 @@
               <div class="JammerBox ShowInJam Clock">
                 <div
                   sbForeach="Position: Jammer, Pivot, Blocker1, Blocker2, Blocker3: only"
-                  sbClass="Jamming: ^StarPass, InJam: ovlIsJamming | InBox: PenaltyBox | Penalized: CurrentPenalties: !== '' | HasClock: PenaltyTime: sbIsNotEmpty"
+                  sbClass="Jamming: ^StarPass, ^^InJam: ovlIsJamming | InBox: PenaltyBox | Penalized: CurrentPenalties: !== '' | HasClock: PenaltyTime: sbIsNotEmpty"
                 >
                   <div class="Number" sbDisplay="RosterNumber"></div>
                   <div class="Name" sbDisplay="Name"></div>
@@ -71,7 +71,7 @@
           <div
             class="ClockBarMiddle Wrapper SlideDown ShowInIntermission ShowInFinal ShowInBetweenJams ShowInNoClock Box BigName ClockDescription"
             sbClass="Five: FiveSeconds"
-            sbDisplay="Clock(Intermission).Number, Clock(*).Running, TimeoutOwner, OfficialReviews, ^Settings.Setting(ScoreBoard.Intermission.*), OfficialScore, ClockDuringFinalScore, Rule(Period.Number), InJam, FiveSeconds, FiveIndicator: ovlToClockType"
+            sbDisplay="Clock(Intermission).Number, Clock(*).Running, TimeoutOwner, OfficialReview, ^Settings.Setting(ScoreBoard.Intermission.*), OfficialScore, ClockDuringFinalScore, Rule(Period.Number), InJam, FiveSeconds, FiveIndicator: ovlToClockType"
           ></div>
           <div class="ClockBarBottom Wrapper SlideDown ShowInIntermission ShowInJam ShowInBetweenJams Row BottomRow barBackgroundBottom">
             <div
